@@ -52,7 +52,7 @@ category_id = "27"            # 27=교육 (22=인물/블로그, 25=뉴스/정치
 
 [instagram]
 enabled = true                # IG_STATE_KEY + (IG_ACCESS_TOKEN 또는 data/ig_state.enc) 가 있을 때만 게시
-max_per_run = 2               # 하루 게시할 릴스 수
+max_per_run = 3               # 하루 게시할 릴스 수 (지역 2편 + 호기심 특집 1편, 11-30 2→3)
 days_back = 3                 # 최근 N일 안에 만든 영상만 게시 (영상 파일은 그날 Pages에만 올라감)
 
 [safety]

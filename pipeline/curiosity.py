@@ -355,6 +355,14 @@ class CardScene:
     def _card(self, it: dict, last: bool) -> Image.Image:
         th = self.th
         h = 170 if it["sub"] else 130
+        sub_below = False
+        if it["sub"] and len(self.f["items"]) <= 4:   # 5장(TOP 5)은 화면 높이가 모자라 그대로 줄임표
+            # 값 옆에 설명이 다 들어가지 않으면 '…'로 자르지 말고 값 아래 줄에 쓴다
+            pr = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+            x0 = 34 + (pr.textlength(it["rank"], font=font(50)) + 26 if it["rank"] else 0)
+            vx0 = x0 + pr.textlength(it["value"], font=font(44)) + 24
+            if pr.textlength(it["sub"], font=font(36, False)) > W - 120 - vx0 - 30:
+                sub_below, h = True, 220
         img = Image.new("RGBA", (W - 120, h), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
         fill = (255, 255, 255, 30) if not last else (255, 255, 255, 48)
@@ -377,10 +385,13 @@ class CardScene:
             sub = it["sub"]
             sf = font(36, False)
             vx = x + d.textlength(val, font=vf) + 24
+            sy = 108
+            if sub_below:
+                vx, sy = x, 160
             while d.textlength(sub, font=sf) > W - 120 - vx - 30 and len(sub) > 4:
                 sub = sub[:-2] + "…"
             if vx < W - 300:
-                d.text((vx, 108), sub, font=sf, fill=th["muted"])
+                d.text((vx, sy), sub, font=sf, fill=th["muted"])
         else:
             d.text((W - 160 - d.textlength(val, font=vf), 36), val, font=vf, fill=th["accent"])
         full = Image.new("RGBA", (W, h), (0, 0, 0, 0))     # _put 은 x=0 에 붙이므로 화면 폭으로 맞춘다

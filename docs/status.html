@@ -68,27 +68,27 @@ footer { color: var(--muted); font-size: .82rem }
       <h1>실거래가 리포트 운영 현황</h1>
       <p class="sub">서울 아파트 실거래 데이터로 블로그·YouTube·Instagram·TikTok 콘텐츠를 매일 자동 발행</p>
     </div>
-    <div class="stamp">마지막 갱신 <b>2026-11-30</b><br>다음 자동 실행 <b>11-30 01:00</b></div>
+    <div class="stamp">마지막 갱신 <b>2026-11-30</b><br>다음 자동 실행 <b>12-01 01:00</b></div>
   </header>
 
   <section>
     <h2>채널 상태</h2>
     <div class="channels">
       <div class="ch ok"><span class="name">블로그</span><span class="pill ok">운영 중</span>
-        <span class="num">109 <small>편</small></span>
-        <span class="note">11-27 +8(반려 0) · 11-28 +7(반려 1) · 11-29 +8(반려 0) · 단지별 정리 글 위주 · 서치 콘솔 11-26 등록·사이트맵 제출 · 네이버 소유확인·사이트맵·RSS 제출 · <a href="https://silgeorae-report.github.io/" target="_blank" rel="noopener">silgeorae-report.github.io</a></span></div>
+        <span class="num">117 <small>편</small></span>
+        <span class="note">11-28 +7(반려 1) · 11-29 +8(반려 0) · 11-30 +8(반려 0) · 단지별 정리 글 위주 · 서치 콘솔 11-26 등록·사이트맵 제출 · 네이버 소유확인·사이트맵·RSS 제출 · <a href="https://silgeorae-report.github.io/" target="_blank" rel="noopener">silgeorae-report.github.io</a></span></div>
       <div class="ch ok"><span class="name">YouTube 숏츠</span><span class="pill ok">운영 중</span>
-        <span class="num">37 <small>편 공개</small></span>
-        <span class="note">누적 조회 약 6,469 (측정 31편) · 좋아요 8 · 편당 조회 중앙값 약 181 · 11-29 서초·동대문 2편</span></div>
+        <span class="num">40 <small>편 공개</small></span>
+        <span class="note">누적 조회 약 8,007 (측정 33편) · 좋아요 8 · 편당 조회 중앙값 약 213 · 11-30 관악·서대문 + 첫 호기심 특집(1억으로 서울 아파트) 3편</span></div>
       <div class="ch warn"><span class="name">Instagram 릴스</span><span class="pill warn">게시 정상 · 조회 미수집</span>
-        <span class="num">28 <small>편</small></span>
-        <span class="note">11-29 서초·동대문 게시 · 조회 수집 실패 원인 확인: 권한 없음(code 10) → 인사이트 권한 넣은 토큰 재발급 필요(사용자 할 일)</span></div>
+        <span class="num">30 <small>편</small></span>
+        <span class="note">11-30 서대문·1억 특집 게시, 관악은 하루 2편 제한에 걸려 다음 실행으로(하루 3편으로 올림) · 조회 수집 실패 원인 확인: 권한 없음(code 10) → 인사이트 권한 넣은 토큰 재발급 필요(사용자 할 일)</span></div>
       <div class="ch ok"><span class="name">TikTok</span><span class="pill ok">운영 중</span>
-        <span class="num">17 <small>편 공개</small></span>
-        <span class="note">11-28 강남·영등포 게시 · 11-29 08:10 서초·동대문 예정 · 누적 조회 696 (측정 17편, 중앙값 0)</span></div>
+        <span class="num">19 <small>편 공개</small></span>
+        <span class="note">11-29 서초·동대문 게시 · 11-30부터 08:10·19:10 하루 두 번 1편씩 · 누적 조회 890 (측정 19편, 중앙값 0)</span></div>
       <div class="ch warn"><span class="name">데이터 수집</span><span class="pill warn">포털 점검 중</span>
         <span class="num">25 <small>개 구</small></span>
-        <span class="note">공공데이터포털 정기점검(11-27 22:00 ~ 11-30 06:00)으로 11-28·11-29 수집 중단 — 활용신청 승인·트래픽 정상, 할 일 없음. 12-01 01:00 실행에서 자동 복구 예정. 글은 11-27까지 자료로 계속 작성</span></div>
+        <span class="note">공공데이터포털 정기점검(11-27 22:00 ~ 11-30 06:00)으로 11-28~11-30 수집 중단 — 활용신청 승인·트래픽 정상, 할 일 없음. 12-01 01:00 실행에서 자동 복구 예정. 글은 11-27까지 자료로 계속 작성</span></div>
     </div>
   </section>
 
@@ -112,7 +112,7 @@ footer { color: var(--muted); font-size: .82rem }
         <tr><td>평가</td><td>YouTube·TikTok 조회와 Instagram 좋아요를 매일 수집, 게시 2일 뒤 채널 안 순위로 점수 계산. 11-25에 조회 비율 방식(TikTok 0회 몰림으로 왜곡)에서 순위 방식으로 바꿈</td><td><span class="pill ok">정상</span></td></tr>
         <tr><td>개선</td><td>잘된 조합의 비중을 높이고, 주 1회 Claude가 교훈 도출. 현재 가중치: 스톡 영상 배경 1.47, ember 테마 1.30, 대비형 도입 1.25. 11-26 교훈 갱신 확인(제목에 최고가 단지 실명·거래가, 추세 결론은 본문에서) — 송파 숏츠 제목에 바로 반영</td><td><span class="pill ok">11-26 갱신</span></td></tr>
         <tr><td>적용</td><td>교훈과 비중이 다음 영상의 대본 지침과 화면 설정에 자동 반영</td><td><span class="pill ok">연결됨</span></td></tr>
-        <tr><td>매일 점검</td><td>02:00 Claude가 실행 결과와 새 글·영상을 직접 검토하고 고침, 이 페이지 갱신. 11-25~28 02:00 회차 무인 완주</td><td><span class="pill ok">정상</span></td></tr>
+        <tr><td>매일 점검</td><td>02:00 Claude가 실행 결과와 새 글·영상을 직접 검토하고 고침, 이 페이지 갱신. 11-25~30 02:00 회차 무인 완주</td><td><span class="pill ok">정상</span></td></tr>
         <tr><td>주간 탐색</td><td>월 02:30 인기 Claude 스킬·모션 기법·새 표현을 찾아 기록하고 1개 구현. 마지막 구현 11-16(3D 타임랩스). 11-23 회차는 ‘승인 요청’ 모드로 멈춤 → 다음 11-30</td><td><span class="pill bad">11-23 멈춤</span></td></tr>
       </tbody>
     </table></div>
@@ -155,7 +155,7 @@ footer { color: var(--muted); font-size: .82rem }
         <li>YouTube 조회가 1~2일 뒤 멈추는 패턴 → 도입부·제목 앞 지역명 실험</li>
         <li>서치 콘솔 사이트맵 상태 ‘성공’ 확인, 데이터 쌓이면 검색 노출·클릭을 학습 고리에 연결</li>
         <li>매 실행 후 새 글·숏츠 직접 품질 검토</li>
-        <li>채널 업로드 감시판: 매일 점검 무인 기록 정상(11-28·11-29)</li>
+        <li>채널 업로드 감시판: 매일 점검 무인 기록 정상(11-28~11-30, 11-30 대조 YouTube 40·TikTok 19 일치)</li>
         <li>12-01 01:00 서울 밖 첫 수집 결과 확인 — 화성(동탄)·부천 코드가 제대로 잡혔는지</li>
         <li>12-01 01:00 첫 호기심 특집(1억으로 서울에서 살 수 있는 아파트는?) 게시·화면 확인</li>
         <li>12-01 이후 10월분 3D 타임랩스(실제 구 경계 모양) 첫 게시 확인</li>
@@ -169,6 +169,7 @@ footer { color: var(--muted); font-size: .82rem }
     <div class="tablewrap"><table>
       <thead><tr><th>발견한 문제</th><th>범위</th><th>조치</th></tr></thead>
       <tbody>
+        <tr><td>11-30 새 글 8편·숏츠 3편(관악·서대문·1억 특집)</td><td>직접 열람·프레임 확인</td><td>수치·소재지·기준일 모두 일치. 근거 없는 짐작 2곳 수정(은빛2단지·한신), 지침에 ‘서로 다른 집’ 단정 금지 추가. 영상: 긴 단지명이 글자 단위로 끊김(‘…센트럴파/크’) → 글자를 줄여 한 줄에, 호기심 카드 설명이 ‘…’로 잘림 → 아래 줄로. Instagram 하루 2→3편</td></tr>
         <tr><td>11-29 새 글 8편·숏츠 2편(서초·동대문)</td><td>직접 열람·프레임 확인</td><td>면적별 표·변동률·최고가·소재지·기준일(11-27) 모두 일치, 금지 표현 없음 — 수정 없음. 영상 숫자가 글과 일치, 글자 겹침·빈 화면 없음. 밝은(paper) 테마+배경 영상 장면의 밝은 글자 전환 정상 확인</td></tr>
         <tr><td>수집이 실패한 날에도 글 하단·본문에 ‘오늘(11-28) 수집 기준’이 찍힘</td><td>11-28 글 7편</td><td>수집 실패 시 마지막으로 거래가 들어온 날을 기준일로 쓰도록 수정, 7편 날짜를 11-27로 고침 · 테스트 추가(45개 통과)</td></tr>
         <tr><td>11-28 새 글 7편·숏츠 2편(강남·영등포)</td><td>직접 열람·프레임 확인</td><td>변동률·면적 건수·최고가 모두 표와 일치. 주공2 FAQ ‘조건이 다른 개별 거래’ 단정을 ‘다를 수 있는’으로 수정. 영상 글자 겹침·빈 화면 없음, 배경(한강·서울 야경) 적절</td></tr>
@@ -215,6 +216,7 @@ footer { color: var(--muted); font-size: .82rem }
     <div class="tablewrap"><table>
       <thead><tr><th>날짜</th><th>변경</th><th>커밋</th></tr></thead>
       <tbody>
+        <tr><td class="date">11-30</td><td>매일 점검(02:00 무인 완주): 수집은 포털 점검으로 사흘째 중단(예상). 글 8편·숏츠 3편 게시, 글 2곳 표현 수정, 영상 긴 단지명 줄바꿈·호기심 카드 잘림 수정, Instagram 하루 3편. 채널 대조 이상 없음</td><td class="c">(이 커밋)</td></tr>
         <tr><td class="date">11-30</td><td>호기심 특집 확장: 서울 밖(경기·인천·광역시·세종) 자료를 달마다 한 번 모아 ‘서울 빼고 가장 비싼 동네’·‘지방 광역시 가장 비싼 동네’ 추가, 서울은 ‘가장 많이 거래된 단지’·‘새 아파트 vs 30년 넘은 아파트’ 추가 — 주제 11개. 신축 건물 일괄 매각(하루 115건 직거래 등)은 거래 통계에서 제외</td><td class="c">(이 커밋)</td></tr>
         <tr><td class="date">11-30</td><td>새 콘텐츠 ‘호기심 특집’ 추가: 1억·3억·5억으로 서울에서 살 수 있는 아파트, 가장 비싼·싼 동네 TOP 5, 국민평형 84㎡ 구별 가격, 최고가 거래 TOP 5 — 2일마다 한 편 자동 제작·게시(숫자는 DB 계산값만, 5위부터 공개, 댓글 질문 마무리). 시험 렌더 35~39초 화면 검토 완료</td><td class="c">(이 커밋)</td></tr>
         <tr><td class="date">11-29</td><td>성과 평가 → 개선 반영: 숏츠 마무리를 ‘블로그에서 확인하세요’(시청자를 영상 밖으로 보냄)에서 댓글 질문·반복 구조 실험으로 교체 · TikTok은 동시에 올리면 한 편만 노출되는 패턴 확인 → 하루 08:10·19:10 한 편씩, 캡션 끝을 댓글 질문으로 · 영상 길이는 조회와 상관 없어 유지</td><td class="c">(이 커밋)</td></tr>

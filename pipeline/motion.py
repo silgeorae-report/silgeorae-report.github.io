@@ -101,6 +101,10 @@ def counting(value: str, p: float) -> str:
 def _sprite(text: str, f, fill, width: int = W - 140) -> Image.Image:
     """가운데 정렬 글 묶음을 투명 이미지로."""
     probe = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+    floor = int(f.size * 0.7)
+    # 한 단어(긴 단지명)가 폭을 넘으면 글자 단위로 끊기므로('…센트럴파/크') 글자를 줄여 한 줄에 담는다
+    while f.size > floor and any(probe.textlength(w, font=f) > width for w in text.split()):
+        f = f.font_variant(size=f.size - 4)
     lines = _wrap(probe, text, f, width)
     lh = int(f.size * 1.25)
     img = Image.new("RGBA", (W, lh * len(lines) + 12), (0, 0, 0, 0))
