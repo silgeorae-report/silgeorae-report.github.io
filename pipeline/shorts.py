@@ -159,7 +159,7 @@ def produce(conn, cfg, writer, post, out_dir: Path = VIDEO_DIR) -> tuple[bool, l
             scene = motion.Scene(k, headline, narration, facts, trend, theme, site["title"], site["base_url"], secs,
                                  photo_bg=photo if k in ("hook", "outro") else None,
                                  credit=credit_short if (photo is not None and k == "hook") else None,
-                                 intro=i > 0)
+                                 intro=i > 0, outro=variant.get("outro", "comment"))
             if i == 0:
                 scene.frame(secs - 0.1, 0.0).save(out_dir / f"{post['slug']}.jpg", quality=90)  # 썸네일 후보
             seg = work / f"{i}.mp4"

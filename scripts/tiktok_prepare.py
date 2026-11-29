@@ -19,7 +19,9 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tiktok_upload"
 POSTED = OUT / "posted.json"
 BASE = "https://silgeorae-report.github.io"
-MAX_PER_DAY = 2
+# 한 번에 한 편만 (하루 08:10·19:10 두 번 실행). 같은 시각에 2~4편을 올리면 한 편만 노출되고
+# 나머지는 0회였다 (11-24 4편 중 1편, 11-27·11-28 2편 중 1편 — 11-29 성과 평가)
+MAX_PER_DAY = 1
 DAYS_BACK = 3
 
 
@@ -27,7 +29,7 @@ def caption(title: str, tags: list[str]) -> str:
     title = title.replace("#Shorts", "").strip()
     hashtags = " ".join("#" + t.replace(" ", "") for t in tags[:5])
     return (f"{title} — 국토교통부 공개 자료로 만든 통계 정리이며 투자 권유가 아닙니다. "
-            f"단지별 표는 프로필의 블로그에서 확인하세요. {hashtags} #실거래가")
+            f"여러분이 아는 단지도 나왔나요? 댓글로 알려 주세요. {hashtags} #실거래가")
 
 
 def load_posted() -> dict:

@@ -23,12 +23,23 @@ DIMS = {
     "theme": ["midnight", "ember", "paper", "forest"],
     "hook": ["question", "number", "contrast"],
     "photo": ["on", "clip"],   # on=공개 사진, clip=무료 스톡 영상 (둘 다 실패할 때만 그라데이션 off)
+    # 마무리: 블로그 안내로 끝내면 시청자를 영상 밖으로 보내 끝까지 보기·반복 재생이 줄어든다 (11-29 성과 평가).
+    # comment=구체적인 댓글 질문, loop=마지막 문장·화면이 첫 장면으로 자연스럽게 이어지는 반복 구조
+    "outro": ["comment", "loop"],
 }
 HOOK_GUIDE = {
     "question": "hook 장면은 시청자가 답을 궁금해할 질문으로 시작하세요.",
     "number": "hook 장면은 이번 달 가장 눈에 띄는 수치(플레이스홀더)를 첫 마디에 말하며 시작하세요.",
     "contrast": "hook 장면은 서로 엇갈리는 두 사실(예: 거래는 늘었는데 중위가는 내림)을 대비시켜 시작하세요. "
                 "facts에서 실제로 엇갈릴 때만 쓰고, 아니면 핵심 한 줄로 시작하세요.",
+}
+OUTRO_GUIDE = {
+    "comment": "outro 장면은 시청자가 한 단어로 답할 수 있는 구체적인 질문으로 끝내세요 "
+               "(예: 다음 달 이 구 중위가가 오를지 내릴지, 이 구에서 아는 단지가 나왔는지). '좋아요·구독' 같은 막연한 요청은 쓰지 마세요. "
+               "headline은 질문을 줄인 말, description 마지막 문장도 같은 질문으로 쓰세요. 블로그는 말하지 마세요(설명란에 자동으로 붙음).",
+    "loop": "outro 장면은 다시 처음으로 이어지는 문장으로 끝내세요. 마지막 문장이 hook 첫 문장 앞에 붙어도 자연스럽게 읽히도록 "
+            "(예: '그럼 이번 달 가장 비싸게 거래된 곳은 어디였을까요?'처럼 hook이 답하는 물음으로) 쓰세요. "
+            "'마치겠습니다'·'블로그에서 확인'처럼 끝났다는 신호를 주지 마세요. headline은 hook headline과 비슷하게 쓰세요.",
 }
 LESSON_SCHEMA = {
     "type": "object",
@@ -69,6 +80,8 @@ def choose(pb: dict, slug: str) -> dict:
 
 def guidance(pb: dict, variant: dict) -> str:
     lines = [HOOK_GUIDE[variant["hook"]]]
+    if variant.get("outro") in OUTRO_GUIDE:
+        lines.append(OUTRO_GUIDE[variant["outro"]])
     if pb.get("lessons"):
         lines.append("지금까지 성과 분석에서 얻은 교훈 (숫자 규칙·금지 표현 규칙이 항상 우선):")
         lines += [f"- {x}" for x in pb["lessons"][:6]]

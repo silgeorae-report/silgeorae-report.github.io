@@ -142,10 +142,10 @@ def _chunks(narration: str, size: int = 15) -> list[str]:
 
 class Scene:
     def __init__(self, kind, headline, narration, facts, trend, th, site_title, site_url, seconds,
-                 photo_bg=None, credit=None, intro=True):
+                 photo_bg=None, credit=None, intro=True, outro="comment"):
         th = readable_theme(th, photo_bg)
         self.kind, self.facts, self.trend, self.th = kind, facts, trend or [], th
-        self.seconds, self.intro = seconds, intro
+        self.seconds, self.intro, self.outro = seconds, intro, outro
         self.site_title, self.site_url = site_title, site_url
         self.photo_bg = photo_bg
         self.grad = None if photo_bg is not None else _gradient(th)
@@ -191,7 +191,8 @@ class Scene:
     def _body(self, fr: Image.Image, d: ImageDraw.ImageDraw, t: float):
         th, facts, y = self.th, self.facts, self.y0
         k = self.kind
-        if k == "hook":
+        if k == "hook" or (k == "outro" and self.outro == "loop"):
+            # loop 마무리는 첫 장면과 같은 화면으로 끝나 반복 재생 때 끊김 없이 이어진다
             _put(fr, _cached(self, "r", lambda: _sprite(facts["region"], font(170), th["accent"])), y + 60, t, 0.0)
             _put(fr, _cached(self, "m", lambda: _sprite(f"{facts['month']} 아파트 실거래", font(70), th["text"])),
                  y + 300, t, 0.25)
@@ -223,7 +224,7 @@ class Scene:
             self._ranks(d, y + 30, t - 0.2)
         elif k == "outro":
             _put(fr, _cached(self, "s", lambda: _sprite(self.site_title, font(100), th["accent"])), y + 60, t, 0.0)
-            _put(fr, _cached(self, "b", lambda: _sprite("단지별 실거래 표는 블로그에서", font(64), th["text"])),
+            _put(fr, _cached(self, "b", lambda: _sprite("댓글로 알려 주세요", font(64), th["text"])),
                  y + 230, t, 0.3)
             _put(fr, _cached(self, "u", lambda: _sprite(self.site_url.replace("https://", ""), font(50, False),
                                                         th["muted"])), y + 340, t, 0.55)

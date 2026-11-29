@@ -26,8 +26,8 @@
   deploy    : GitHub Pages 배포 (public/, media/*.mp4 포함)
   instagram : 방금 배포된 mp4 URL로 릴스 게시 (Graph API, 시스템 사용자 토큰)
   report    : 오류가 있으면 실패 표시 → GitHub 이메일 알림
-매일 08:10 KST  이 PC의 Claude 예약 작업 "틱톡 숏츠 자동 업로드"
-  scripts/tiktok_prepare.py 로 대기열 준비 → 크롬(Claude in Chrome)으로 TikTok Studio 업로드 (하루 최대 2편)
+매일 08:10·19:10 KST  이 PC의 Claude 예약 작업 "틱톡 숏츠 자동 업로드" (실행마다 1편 — 동시에 올리면 한 편만 노출됨)
+  scripts/tiktok_prepare.py 로 대기열 준비 → 크롬(Claude in Chrome)으로 TikTok Studio 업로드 (실행당 1편, 하루 최대 2편)
   → TikTok 조회수를 읽어 data/tiktok_metrics.json 으로 저장소에 기록
 매일 02:00 KST  이 PC의 Claude 예약 작업 "매일 운영 점검·품질 검토"
   실행 결과 점검 → 새 글·영상 직접 검토·수정 → 재발 방지 규칙 보강 → STATUS.md·현황 아티팩트 갱신
