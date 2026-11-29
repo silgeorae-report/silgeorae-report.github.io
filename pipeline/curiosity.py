@@ -25,15 +25,17 @@ from .analyze import PYEONG, prev_ym, won
 from .motion import FPS, THEMES, _chunks, _gradient, _put, _sprite, ease, render_scene
 from .regions import METRO, SEOUL
 from .render import H, W, _wrap, font
-from .timelapse3d import default_end
+from .timelapse3d import MAP_ATTRIBUTION, default_end
 
 MONTHS = 3
+SEOUL_GU = [v[0] for v in SEOUL.values()]
 MIN_DONG_TRADES = 15          # 동 평당 중위가: 3개월 거래가 이보다 적은 동은 뺀다
 MIN_GU_TRADES = 10
 BAND = (80.0, 86.0)           # 국민평형: 전용 84㎡ 안팎 (㎡)
 # 만들 순서. 같은 끝 달 안에서 한 바퀴 돌면 다음 끝 달(다음 달)에 다시 처음부터.
-TOPICS = ["budget_1", "outside_seoul_dong", "priciest_dong", "most_traded", "metro_dong", "pyeong84", "old_vs_new",
-          "top_deals", "budget_5", "cheapest_dong", "budget_3"]
+TOPICS = ["budget_1", "budget_map", "outside_seoul_dong", "priciest_dong", "most_traded", "metro_dong", "pyeong84",
+          "old_vs_new", "top_deals", "budget_5", "cheapest_dong", "budget_3"]
+BUDGET_TIERS = (7, 10, 15, 20)  # 예산 지도(budget_map) 구간, 억 원. 국민평형 구별 중간값이 이 값 이하인 구를 차례로 색칠
 NATION_TOPICS = {"outside_seoul_dong", "metro_dong"}   # data/nation_dong.json (pipeline/nation.py) 이 필요한 주제
 NUM = re.compile(r"\d+(?:[.,]\d+)*")
 
@@ -87,7 +89,7 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
         return None
     total = len(rows)
 
-    if topic.startswith("budget_"):
+    if topic.startswith("budget_") and topic[7:].isdigit():
         eok = int(topic.split("_")[1])
         cap = eok * 10000
         hit = [r for r in rows if r[4] <= cap]
@@ -254,6 +256,59 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
             tags=["최고가아파트", "서울아파트", "실거래가", "아파트순위", "부동산"],
             desc=(f"{period} 서울 아파트 매매 실거래 중 가장 비싼 거래 5건입니다(같은 단지는 최고가 1건만). "
                   f"1위는 {_gu(pick[0][0])} {pick[0][2]} {won(pick[0][4])}."))
+
+    if topic == "budget_map":
+        # 국민평형(전용 80~86㎡) 거래 가격 중간값이 예산 이하인 구를 구간마다 지도에 더해 칠한다 (RESEARCH 대기열 14)
+        per = defaultdict(list)
+        for r in rows:
+            if BAND[0] <= r[3] <= BAND[1]:
+                per[_gu(r[0])].append(r[4])
+        med = {g: statistics.median(v) for g, v in per.items() if len(v) >= MIN_GU_TRADES}
+        if len(med) < 20:
+            return None
+        items, colored, levels = [], set(), {}
+
+        def names(gs, k=3):
+            gs = sorted(gs, key=lambda g: med[g])
+            return "·".join(gs[:k]) + (f" 외 {len(gs) - k}곳" if len(gs) > k else "")
+
+        def said(gs):
+            gs = sorted(gs, key=lambda g: med[g])
+            return ", ".join(gs[:2]) + (" 등" if len(gs) > 2 else "")
+
+        lo = min(med, key=med.get)
+        for lv, eok in enumerate(BUDGET_TIERS):
+            new = {g for g, v in med.items() if v <= eok * 10000} - colored
+            if not new:
+                continue
+            colored |= new
+            levels.update({g: lv for g in new})
+            first = not items
+            items.append({"rank": "", "label": f"{eok}억 이하", "value": f"{len(colored)}개 구",
+                          "sub": (f"{names(new)} · 최저 {won(med[lo])}" if first else f"새로 {len(new)}곳: {names(new)}"),
+                          "gus": sorted(colored), "new": sorted(new),
+                          "say": ((f"{eok}억 이하인 곳은 {lo} 한 곳, 중간값 {won(med[lo])}입니다." if len(new) == 1 else
+                                   f"{eok}억 이하인 곳은 {said(new)}, {len(new)}개 구입니다.") if first else
+                                  f"{eok}억이면 {len(new)}개 구가 더해져 모두 {len(colored)}개 구.")})
+        rest = sorted(set(med) - colored, key=lambda g: -med[g])
+        if len(items) < 3 or not rest:
+            return None
+        top = rest[0]
+        items.append({"rank": "", "label": f"{BUDGET_TIERS[-1]}억 넘는 곳", "value": f"{len(rest)}개 구",
+                      "sub": f"가장 높은 곳 {top} {won(med[top])}", "gus": sorted(colored), "new": [],
+                      "over": rest,
+                      "say": f"{BUDGET_TIERS[-1]}억을 넘는 곳은 {len(rest)}개 구, 가장 높은 {top}는 {won(med[top])}입니다."})
+        return dict(
+            period=period, map=True, levels=levels, missing=sorted(set(SEOUL_GU) - set(med)),
+            question="국민평형 84㎡, 예산 얼마면 서울 어디까지?", short="예산별 국민평형 지도",
+            intro="국민평형 84㎡ 아파트, 예산이 얼마면 서울 어느 구까지 될까요? 거래 가격 중간값으로 칠해 봤습니다.",
+            items=items, outro="여러분 예산이면 어느 구까지인가요? 댓글로 알려 주세요.",
+            title=f"국민평형 84㎡, 예산 얼마면 서울 어디까지? ({period} 실거래 지도)",
+            tags=["국민평형", "내집마련", "서울아파트", "실거래가", "부동산"],
+            desc=(f"{period} 서울 아파트 매매 중 전용 80~86㎡ 거래의 구별 가격 중간값을 예산 구간별 지도로 칠했습니다"
+                  f"(거래 {MIN_GU_TRADES}건 이상인 구). 가장 낮은 곳은 {lo} {won(med[lo])}, "
+                  f"가장 높은 곳은 {top} {won(med[top])}입니다. 중간값 기준이라 같은 구 안에서도 단지마다 가격 차이가 큽니다. "
+                  "지도 경계 © OpenStreetMap contributors (ODbL)."))
 
     if topic == "pyeong84":
         # 처음엔 '10억이면 어디서 몇 평?'(9~11억 거래의 면적 중간값)이었으나 구마다 거의 모두 84㎡로 같게 나와 바꿈 (11-30)
@@ -442,6 +497,144 @@ class CardScene:
         return fr
 
 
+LEVEL_COLORS = ["#34d399", "#a3e635", "#facc15", "#fb923c"]   # BUDGET_TIERS 순서 (낮은 예산 → 높은 예산)
+OVER_COLOR = "#f87171"
+MAP_BOX = (60, 700, W - 60, 1450)     # 지도가 들어갈 화면 영역 (x0, y0, x1, y1)
+
+
+_POLY_CACHE: dict = {}
+
+
+def _label_points(mw: int, mh: int, polys: dict, ss: int) -> dict:
+    """이름표 자리: 무게중심 대신 구 안쪽에서 경계와 가장 먼 점(모양을 깎아 들어가 마지막에 남는 곳).
+    가늘거나 오목한 구(구로·서대문·양천)에서 이름이 경계를 넘지 않게 한다. 화면 크기가 같으면 한 번만 계산."""
+    from PIL import ImageFilter
+    key = (mw, mh, ss)
+    if key in _POLY_CACHE:
+        return _POLY_CACHE[key]
+    out = {}
+    for g in polys:
+        m = Image.new("L", (mw, mh), 0)
+        ImageDraw.Draw(m).polygon([(x / ss, y / ss) for x, y in polys[g]], fill=255)
+        last = m
+        for _ in range(60):
+            nxt = m.filter(ImageFilter.MinFilter(5))
+            if not nxt.getbbox():
+                break
+            last = m = nxt
+        x0, y0, x1, y1 = last.getbbox()
+        out[g] = ((x0 + x1) / 2, (y0 + y1) / 2)
+    _POLY_CACHE[key] = out
+    return out
+
+
+def _rgb(h: str):
+    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+
+
+class MapScene(CardScene):
+    """예산 지도: 위에 이번 구간 카드, 아래에 서울 구 지도. 이번 구간에 새로 더해진 구가 서서히 칠해진다.
+    stage 의미는 CardScene 과 같다 (-1 훅, 0..n-1 카드, n 마무리)."""
+    SS = 2      # 2배로 그린 뒤 줄여 경계선을 부드럽게
+
+    def __init__(self, f: dict, stage: int, narration: str, seconds: float, theme: str, site_title: str):
+        super().__init__(f, stage, narration, seconds, theme, site_title)
+        from .timelapse3d import shapes
+        sh = shapes()
+        xs = [x for r in sh.values() for x, _ in r]
+        ys = [y for r in sh.values() for _, y in r]
+        x0, y0, x1, y1 = MAP_BOX
+        k = min((x1 - x0) / (max(xs) - min(xs)), (y1 - y0) / (max(ys) - min(ys)))
+        self.mw, self.mh = int((max(xs) - min(xs)) * k), int((max(ys) - min(ys)) * k)
+        self.mx, self.my = (W - self.mw) // 2, y0 + (y1 - y0 - self.mh) // 2
+        s = self.SS
+        self.polys = {g: [((x - min(xs)) * k * s, (y - min(ys)) * k * s) for x, y in r] for g, r in sh.items()}
+        self.centers = _label_points(self.mw, self.mh, self.polys, s)
+        n = len(f["items"])
+        i = min(stage, n - 1)
+        self.after = self._map(f["items"][i]) if stage >= 0 else self._map(None)
+        self.before = self._map(f["items"][i - 1]) if 0 < stage < n else (self._map(None) if stage == 0 else None)
+        self.legend = self._legend()
+        self.attr = _sprite(MAP_ATTRIBUTION, font(26, False), self.th["muted"])
+
+    def _fill(self, g: str, it):
+        lv = self.f["levels"]
+        if it is not None and g in it["gus"]:
+            return _rgb(LEVEL_COLORS[lv[g]]) + (255,)
+        if it is not None and g in it.get("over", []):
+            return _rgb(OVER_COLOR) + (255,)
+        if g in self.f["missing"]:
+            return (60, 60, 70, 160)
+        return (148, 163, 184, 90)
+
+    def _map(self, it) -> Image.Image:
+        s = self.SS
+        img = Image.new("RGBA", (self.mw * s, self.mh * s), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        new = set(it["new"]) if it else set()
+        for g, poly in self.polys.items():
+            d.polygon(poly, fill=self._fill(g, it), outline=(15, 23, 42, 255), width=2 * s)
+        for g in new:     # 이번 구간에 새로 들어온 구는 흰 테두리
+            d.line(self.polys[g] + [self.polys[g][0]], fill=(255, 255, 255, 255), width=4 * s, joint="curve")
+        img = img.resize((self.mw, self.mh), Image.LANCZOS)
+        d = ImageDraw.Draw(img)
+        lf = font(25)
+        lit = set(it["gus"]) | set(it.get("over", [])) if it else set()
+        for g, (cx, cy) in self.centers.items():
+            if g not in lit:
+                continue
+            name = g[:-1] if len(g) > 2 else g      # 지도 위는 '종로·서대문'처럼 짧게 (중구는 그대로)
+            w = d.textlength(name, font=lf)
+            # 이름이 경계선에 걸쳐도 읽히게 그 구의 색으로 테두리를 둘러 선을 덮는다
+            d.text((cx - w / 2, cy - 15), name, font=lf, fill="#111827", stroke_width=3,
+                   stroke_fill=self._fill(g, it)[:3])
+        return img
+
+    def _legend(self) -> Image.Image:
+        keys = [(f"{e}억 이하", c) for e, c in zip(BUDGET_TIERS, LEVEL_COLORS)] + [(f"{BUDGET_TIERS[-1]}억 초과", OVER_COLOR)]
+        lf = font(28, False)
+        img = Image.new("RGBA", (W, 50), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        widths = [34 + d.textlength(t, font=lf) + 26 for t, _ in keys]
+        x = (W - sum(widths)) / 2
+        for (t, c), w in zip(keys, widths):
+            d.rounded_rectangle((x, 12, x + 24, 36), radius=5, fill=c)
+            d.text((x + 34, 6), t, font=lf, fill=self.th["muted"])
+            x += w
+        return img
+
+    def frame(self, t: float, progress: float) -> Image.Image:
+        if self.hook:
+            fr = super().frame(t, progress).convert("RGBA")
+            small = self.after.resize((self.mw // 2, self.mh // 2), Image.LANCZOS)   # 훅에도 지도 윤곽을 작게
+            fr.alpha_composite(small, ((W - small.width) // 2, 1180))
+            return fr.convert("RGB")
+        fr = self.bg.copy().convert("RGBA")
+        fr.paste(self.q_small, (0, 330), self.q_small)
+        n = len(self.cards)
+        if self.stage < n:
+            _put(fr, self.cards[self.stage], 450, t, 0.1, 0.4, 40)
+        else:
+            _put(fr, self.cta, 480, t, 0.2)
+        if self.before is not None:
+            p = ease((t - 0.25) / 0.7)
+            m = Image.blend(self.before, self.after, p) if p < 1 else self.after
+        else:
+            m = self.after
+        fr.alpha_composite(m, (self.mx, self.my))
+        fr.alpha_composite(self.legend, (0, self.my + self.mh + 18))
+        fr.alpha_composite(self.attr, (0, self.my + self.mh + 74))
+        idx = max(i for i, at in enumerate(self.cap_at) if at <= t)
+        cap = self.cap_sprites[idx]
+        _put(fr, cap, 1700 - cap.height // 2, t, self.cap_at[idx], 0.18, 18)
+        ImageDraw.Draw(fr).rectangle((0, 0, int(W * progress), 10), fill=self.th["accent"])
+        return fr.convert("RGB")
+
+
+def scene_for(f: dict, *a):
+    return (MapScene if f.get("map") else CardScene)(f, *a)
+
+
 def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
     """한 편을 렌더해 videos 에 'rendered'로 넣는다 (업로드는 기존 흐름). slug 반환."""
     from . import db, render, tts
@@ -473,7 +666,7 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
             raise ValueError(f"영상 길이 {total:.1f}초 > {s['max_seconds']}초")
         segs, offset = [], 0.0
         for i, (text, audio, secs) in enumerate(parts):
-            scene = CardScene(f, i - 1, text, secs, theme, site["title"])
+            scene = scene_for(f, i - 1, text, secs, theme, site["title"])
             if i == 0:
                 scene.frame(secs - 0.1, 0.0).save(out_dir / f"{slug}.jpg", quality=90)
             seg = work / f"{i}.mp4"
@@ -540,7 +733,7 @@ def main():
         out.mkdir(parents=True, exist_ok=True)
         for spec in a.frames.split(","):
             st, sec = spec.split(":")
-            sc = CardScene(f, int(st), "자막 미리보기 문장입니다", 4.0, "midnight", "실거래가 리포트")
+            sc = scene_for(f, int(st), "자막 미리보기 문장입니다", 4.0, "midnight", "실거래가 리포트")
             p = out / f"{a.topic}_{st}.png"
             sc.frame(float(sec), 0.5).save(p)
             print(p)

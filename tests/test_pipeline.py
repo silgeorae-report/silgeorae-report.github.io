@@ -598,8 +598,13 @@ class CuriosityTest(unittest.TestCase):
                 self.assertEqual(q.check(f, sc, cfg["quality"]["banned_phrases"]), [], t)  # 숫자는 모두 화면 값에서
                 self.assertTrue(sc["title"].endswith("#Shorts"))
                 for st in (-1, 0, len(f["items"])):
-                    self.assertEqual(q.CardScene(f, st, f["intro"], 3.0, "midnight", "리포트").frame(2.0, .5).size,
+                    self.assertEqual(q.scene_for(f, st, f["intro"], 3.0, "midnight", "리포트").frame(2.0, .5).size,
                                      (1080, 1920))
+                if t == "budget_map":     # 구간마다 칠한 구가 늘고, 마지막 카드는 상한을 넘는 구
+                    counts = [len(i["gus"]) for i in f["items"][:-1]]
+                    self.assertEqual(counts, sorted(counts))
+                    self.assertTrue(f["items"][-1]["over"])
+                    self.assertFalse(set(f["items"][-1]["over"]) & set(f["items"][-2]["gus"]))
                 if t.startswith(("priciest", "cheapest", "top_deals")):
                     self.assertEqual([i["rank"] for i in f["items"]], ["5위", "4위", "3위", "2위", "1위"])
             self.assertGreater(made, 0)
@@ -615,6 +620,34 @@ class CuriosityTest(unittest.TestCase):
             self.assertIsNone(q.produce_due(conn, cfg2, Path(tmp), today))
             conn.close()
         self.assertEqual(q.slug_for("budget_1", "202609"), "seoul-q-budget-1-202609")
+
+
+class BudgetMapTest(unittest.TestCase):
+    def test_budget_map_tiers_and_frames(self):
+        from pipeline import curiosity as q
+        from pipeline.regions import SEOUL
+        today = date(2026, 11, 30)
+        codes = list(SEOUL)
+        rows = make_trades(codes, today=today)
+        for r in rows:              # 구마다 가격 수준을 6억대~30억대로 벌려 여러 구간이 생기게 한다
+            r["price"] = int(r["price"] / 127000 * (60000 + codes.index(r["sgg_cd"]) * 10000))
+        conn = db.connect(":memory:")
+        db.upsert_trades(conn, rows)
+        f = q.facts_for(conn, "budget_map", "202609")
+        self.assertIsNotNone(f)
+        counts = [len(i["gus"]) for i in f["items"][:-1]]
+        self.assertEqual(counts, sorted(counts))
+        self.assertTrue(f["items"][-1]["over"])
+        self.assertFalse(set(f["items"][-1]["over"]) & set(f["items"][-2]["gus"]))
+        self.assertEqual(len(f["items"][-2]["gus"]) + len(f["items"][-1]["over"]) + len(f["missing"]), 25)
+        cfg = load_config()
+        self.assertEqual(q.check(f, q.script(f, "https://example.com/"), cfg["quality"]["banned_phrases"]), [])
+        self.assertIn("OpenStreetMap", q.script(f, "https://example.com/")["description"])   # ODbL 출처 표기
+        for st in (-1, 0, 2, len(f["items"])):
+            sc = q.scene_for(f, st, f["intro"], 3.0, "ember", "리포트")
+            self.assertIsInstance(sc, q.MapScene)
+            self.assertEqual(sc.frame(0.5, .5).size, (1080, 1920))
+        conn.close()
 
 
 class NationTest(unittest.TestCase):
