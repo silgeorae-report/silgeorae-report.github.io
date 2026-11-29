@@ -615,3 +615,57 @@ class CuriosityTest(unittest.TestCase):
             self.assertIsNone(q.produce_due(conn, cfg2, Path(tmp), today))
             conn.close()
         self.assertEqual(q.slug_for("budget_1", "202609"), "seoul-q-budget-1-202609")
+
+
+class NationTest(unittest.TestCase):
+    def test_aggregate_dedupe_bulk_and_topics(self):
+        import json as _json
+        from unittest import mock
+        from pipeline import curiosity as q, nation
+        from pipeline.regions import NATION, SEOUL
+        self.assertEqual(len({c for c, _, _ in NATION}), len(NATION))           # 코드 중복 없음
+        self.assertTrue(all(c[:2] not in ("11",) for c, _, _ in NATION))        # 서울은 따로 수집
+
+        def row(apt, price, date_="2026-08-03", area=84.0, floor=5, dong="백현동", kind="중개거래"):
+            return {"umd": dong, "apt_name": apt, "area": area, "floor": floor, "deal_date": date_,
+                    "deal_ym": date_[:7].replace("-", ""), "price": price, "canceled": 0, "dealing_type": kind}
+        same = row("판교푸르지오", 200000)
+        rows = {"41135": [same, row("판교푸르지오", 190000, floor=7)] + [row("A", 100000, floor=i) for i in range(5)],
+                "41590": [], "41591": [dict(same, umd="백현동")],                # 후보 코드에 같은 거래 → 한 번만
+                "41290": [row("신축", 50000, kind="직거래", floor=i, dong="중앙동") for i in range(6)]}  # 일괄 매각
+        names = dict((c, (s, n)) for c, s, n in NATION)
+        self.assertEqual(names["41135"], ("경기", "성남시 분당구"))
+        with mock.patch.object(nation, "NATION", NATION + [("41591", "경기", "성남시 분당구")]):
+            agg = nation.aggregate(rows, ["202608"])
+        self.assertIn("41590", agg["codes_empty"])
+        self.assertEqual(agg["trades"], 7)                                      # 2 + 5, 중복 1건·일괄 6건 제외
+        self.assertFalse(any(d["umd"] == "중앙동" for d in agg["dongs"]))
+
+        today = date(2026, 11, 30)
+        with tempfile.TemporaryDirectory() as tmp:
+            conn = db.connect(Path(tmp) / "t.db")
+            db.upsert_trades(conn, make_trades(list(SEOUL), today=today))
+            end = q.default_end(today)
+            dongs = [{"sido": s, "name": n, "umd": f"{n}동{i}", "ppp": 9000 - i * 10 - k * 100, "n": 20}
+                     for k, (c, s, n) in enumerate(NATION[:80]) for i in range(2)]
+            data = {"end_ym": end, "dongs": sorted(dongs, key=lambda d: -d["ppp"]), "trades": 3200,
+                    "codes_with_data": [c for c, _, _ in NATION[:80]], "codes_empty": []}
+            f = Path(tmp) / "nation_dong.json"
+            f.write_text(_json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            cfg = load_config()
+            with mock.patch.object(nation, "FILE", f):
+                for t in ("outside_seoul_dong", "metro_dong"):
+                    fx = q.facts_for(conn, t, end)
+                    self.assertIsNotNone(fx, t)
+                    self.assertEqual(q.check(fx, q.script(fx, "https://example.com/"), cfg["quality"]["banned_phrases"]), [])
+                    self.assertEqual(fx["items"][-1]["rank"], "1위")
+                metro = q.facts_for(conn, "metro_dong", end)
+                self.assertTrue(all(it["label"].split()[0] in {"부산", "대구", "광주", "대전", "울산"} for it in metro["items"]))
+                self.assertIsNone(q.facts_for(conn, "outside_seoul_dong", "202512"))   # 기간이 다르면 쓰지 않음
+            conn.close()
+
+    def test_bulk_filter(self):
+        from pipeline import curiosity as q
+        r = lambda apt, d, kind: ("11110", "동", apt, 20.0, 10000, 3, 2026, d, kind)  # noqa: E731
+        rows = [r("신축", "2026-07-09", "직거래")] * 6 + [r("신축", "2026-07-10", "직거래"), r("구축", "2026-07-09", "중개거래")]
+        self.assertEqual(len(q._drop_bulk(rows)), 2)

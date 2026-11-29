@@ -23,7 +23,7 @@ from PIL import Image, ImageDraw
 
 from .analyze import PYEONG, prev_ym, won
 from .motion import FPS, THEMES, _chunks, _gradient, _put, _sprite, ease, render_scene
-from .regions import SEOUL
+from .regions import METRO, SEOUL
 from .render import H, W, _wrap, font
 from .timelapse3d import default_end
 
@@ -32,7 +32,9 @@ MIN_DONG_TRADES = 15          # 동 평당 중위가: 3개월 거래가 이보�
 MIN_GU_TRADES = 10
 BAND = (80.0, 86.0)           # 국민평형: 전용 84㎡ 안팎 (㎡)
 # 만들 순서. 같은 끝 달 안에서 한 바퀴 돌면 다음 끝 달(다음 달)에 다시 처음부터.
-TOPICS = ["budget_1", "priciest_dong", "pyeong84", "top_deals", "budget_5", "cheapest_dong", "budget_3"]
+TOPICS = ["budget_1", "outside_seoul_dong", "priciest_dong", "most_traded", "metro_dong", "pyeong84", "old_vs_new",
+          "top_deals", "budget_5", "cheapest_dong", "budget_3"]
+NATION_TOPICS = {"outside_seoul_dong", "metro_dong"}   # data/nation_dong.json (pipeline/nation.py) 이 필요한 주제
 NUM = re.compile(r"\d+(?:[.,]\d+)*")
 
 
@@ -48,10 +50,26 @@ def _period(end_ym: str) -> tuple[list[str], str]:
     return yms, label
 
 
+BULK = 5      # 같은 단지·같은 날 직거래가 이만큼 넘게 몰리면 일괄 매각으로 보고 뺀다
+
+
+def _drop_bulk(rows, key=lambda r: (r[0], r[2], r[7]), direct=lambda r: r[8] == "직거래"):
+    """신축 건물을 통째로 파는 일괄 매각(11-30 확인: 한 단지 하루 직거래 115건)은 시장 거래가 아니므로 제외."""
+    groups = Counter(key(r) for r in rows if direct(r))
+    return [r for r in rows if not (direct(r) and groups[key(r)] >= BULK)]
+
+
 def _rows(conn, yms):
-    q = ("SELECT sgg_cd, umd, apt_name, area, price, floor, build_year, deal_date FROM trades "
+    q = ("SELECT sgg_cd, umd, apt_name, area, price, floor, build_year, deal_date, dealing_type FROM trades "
          f"WHERE canceled = 0 AND deal_ym IN ({','.join('?' * len(yms))})")
-    return [r for r in conn.execute(q, yms).fetchall() if r[0] in SEOUL]
+    return _drop_bulk([r for r in conn.execute(q, yms).fetchall() if r[0] in SEOUL])
+
+
+def _group(rows, key, val) -> dict:
+    out = defaultdict(list)
+    for r in rows:
+        out[key(r)].append(val(r))
+    return out
 
 
 def _sqm(area: float) -> str:
@@ -78,7 +96,10 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
         share = len(hit) / total * 100
         by_gu = Counter(_gu(r[0]) for r in hit).most_common(1)[0]
         med_area = statistics.median(r[3] for r in hit)
-        named = [r for r in hit if r[2] and not r[2].startswith("(")] or hit   # '(770-39)'처럼 이름 없는 건물 제외
+        # '가장 넓은 집' 후보: '(770-39)'·'강남(488)'처럼 지번이 붙은 이름 없는 건물과, 같은 구 평당 중위가의
+        # 40%에 못 미치는 거래(지분 거래 등 특수 거래로 보임 — 11-30 동작구 89㎡ 1억 6,000만원)는 뺀다
+        gu_ppp = {g: statistics.median(v) for g, v in _group(rows, lambda r: r[0], lambda r: r[4] / r[3]).items()}
+        named = [r for r in hit if r[2] and "(" not in r[2] and r[4] / r[3] >= 0.4 * gu_ppp[r[0]]] or hit
         big = max(named, key=lambda r: (r[3], -r[4]))
         share_s = f"{share:.1f}%" if share < 10 else f"{share:.0f}%"
         items = [
@@ -101,6 +122,86 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
             tags=[f"{eok}억아파트", "서울아파트", "실거래가", "내집마련", "부동산"],
             desc=(f"{period} 서울 아파트 매매 실거래 {total:,}건 중 {eok}억 이하 {len(hit):,}건을 정리했습니다. "
                   f"가장 많이 거래된 곳은 {by_gu[0]}, 크기 중간값은 {_sqm(med_area)}입니다."))
+
+    if topic in NATION_TOPICS:
+        from . import nation
+        data = nation.load(end_ym)
+        if not data or len(data["codes_with_data"]) < 60:     # 수집이 크게 빠졌으면 만들지 않는다
+            return None
+        if topic == "outside_seoul_dong":
+            pool, scope = data["dongs"], "경기·인천·광역시·세종"
+            question, short = "서울 빼고 아파트값이 가장 비싼 동네 TOP 5", "서울 밖 가장 비싼 동네"
+            intro = "서울을 빼면, 아파트값이 가장 비싼 동네는 어디일까요? 5위부터 공개합니다."
+            outro = "예상한 동네가 있었나요? 댓글로 알려 주세요."
+            tags = ["아파트시세", "경기도아파트", "평당가격", "실거래가", "부동산"]
+        else:
+            pool, scope = [d for d in data["dongs"] if d["sido"] in METRO], "부산·대구·광주·대전·울산"
+            question, short = "지방 광역시에서 아파트값이 가장 비싼 동네 TOP 5", "광역시 가장 비싼 동네"
+            intro = "부산, 대구, 광주, 대전, 울산. 광역시에서 가장 비싼 동네는 어디일까요? 5위부터 공개합니다."
+            outro = "여러분 동네는 몇 위쯤일까요? 댓글로 알려 주세요."
+            tags = ["부산아파트", "대구아파트", "광역시아파트", "실거래가", "부동산"]
+        pick = [d for d in pool if d["n"] >= MIN_DONG_TRADES][:5]
+        if len(pick) < 5:
+            return None
+        items = []
+        for i in range(4, -1, -1):
+            d = pick[i]
+            name = f"{d['sido']} {d['name']} {d['umd']}"
+            items.append({"rank": f"{i + 1}위", "label": name, "value": f"평당 {won(d['ppp'])}", "sub": f"거래 {d['n']:,}건",
+                          "say": f"{i + 1}위, {name}. 평당 {won(d['ppp'])}." if i else
+                                 f"그리고 1위는 {name}, 평당 {won(d['ppp'])}입니다."})
+        top = pick[0]
+        return dict(
+            period=period, scope=scope, question=question, short=short, intro=intro, items=items, outro=outro,
+            title=f"{question} ({period} 실거래)", tags=tags,
+            desc=(f"{period} {scope} 아파트 매매 실거래로 동별 평당(3.3㎡) 중위가를 계산했습니다 "
+                  f"(거래 {MIN_DONG_TRADES}건 이상인 동). 1위는 {top['sido']} {top['name']} {top['umd']} "
+                  f"평당 {won(top['ppp'])}입니다."))
+
+    if topic == "most_traded":
+        cnt = Counter((r[0], r[1], r[2]) for r in rows if r[2] and not r[2].startswith("("))
+        pick = cnt.most_common(5)
+        if len(pick) < 5:
+            return None
+        items = []
+        for i in range(4, -1, -1):
+            (g, u, apt), n = pick[i]
+            items.append({"rank": f"{i + 1}위", "label": apt, "value": f"{n:,}건", "sub": f"{_gu(g)} {u}",
+                          "say": f"{i + 1}위 {_gu(g)} {apt}, {n:,}건." if i else
+                                 f"1위는 {_gu(g)} {u} {apt}, 석 달 동안 {n:,}건이 거래됐습니다."})
+        return dict(
+            period=period, question="서울에서 가장 많이 거래된 아파트 TOP 5", short="가장 많이 거래된 단지",
+            intro=f"{period}, 서울에서 거래가 가장 많았던 아파트 단지는 어디일까요? 5위부터 공개합니다.",
+            items=items, outro="이 중에 아는 단지가 있나요? 댓글로 알려 주세요.",
+            title=f"서울에서 가장 많이 거래된 아파트 TOP 5 ({period} 실거래)",
+            tags=["서울아파트", "대단지아파트", "실거래가", "아파트순위", "부동산"],
+            desc=(f"{period} 서울 아파트 매매 실거래를 단지별로 세었습니다(해제 거래·같은 날 몰린 일괄 직거래 제외). "
+                  f"1위는 {_gu(pick[0][0][0])} {pick[0][0][2]} {pick[0][1]:,}건입니다."))
+
+    if topic == "old_vs_new":
+        year = int(end_ym[:4])
+        bands = [("새 아파트", "지은 지 5년 이하", lambda a: a <= 5), ("10~19년", "지은 지 10~19년", lambda a: 10 <= a <= 19),
+                 ("20~29년", "지은 지 20~29년", lambda a: 20 <= a <= 29), ("30년 이상", "지은 지 30년 이상", lambda a: a >= 30)]
+        vals = []
+        for label, long, ok in bands:
+            v = [r[4] / r[3] * PYEONG for r in rows if r[6] and ok(year - r[6])]
+            if len(v) < 30:
+                return None
+            vals.append((label, long, statistics.median(v), len(v)))
+        items = [{"rank": "", "label": long, "value": f"평당 {won(m)}", "sub": f"거래 {n:,}건",
+                  "say": f"{long} 아파트는 평당 {won(m)}." if i < 3 else
+                         f"그리고 {long} 아파트는 평당 {won(m)}입니다."}
+                 for i, (label, long, m, n) in enumerate(vals)]
+        hi = max(vals, key=lambda x: x[2])
+        return dict(
+            period=period, question="새 아파트 vs 30년 넘은 아파트, 서울에선 어디가 더 비쌀까?",
+            short="새 아파트 vs 오래된 아파트",
+            intro="서울에서 새 아파트와 지은 지 30년 넘은 아파트, 평당 가격은 어느 쪽이 더 높을까요?",
+            items=items, outro="결과가 예상과 같았나요? 댓글로 알려 주세요.",
+            title=f"새 아파트 vs 30년 넘은 아파트, 서울 평당가 비교 ({period} 실거래)",
+            tags=["신축아파트", "구축아파트", "서울아파트", "실거래가", "부동산"],
+            desc=(f"{period} 서울 아파트 매매 실거래를 준공 후 경과 연수로 나눠 평당(3.3㎡) 중위가를 비교했습니다. "
+                  f"가장 높은 구간은 {hi[1]} 평당 {won(hi[2])}입니다. 단지 위치·규모가 섞인 단순 비교입니다."))
 
     if topic in ("priciest_dong", "cheapest_dong"):
         per = defaultdict(list)
@@ -202,7 +303,8 @@ def script(f: dict, site_url: str) -> dict:
 
 def check(f: dict, sc: dict, banned=()) -> list[str]:
     """대본·제목·설명의 숫자가 모두 화면 값(items) 또는 기간·고정 문구에서 온 것인지."""
-    allowed = {"5", "3.3", "1", "2", "3", "4", "84", "80", "86", str(MIN_DONG_TRADES), str(MIN_GU_TRADES)}
+    allowed = {"5", "3.3", "1", "2", "3", "4", "84", "80", "86", "10", "19", "20", "29", "30",
+               str(MIN_DONG_TRADES), str(MIN_GU_TRADES)}
     for it in f["items"]:
         for k in ("rank", "label", "value", "sub"):
             allowed |= set(NUM.findall(it[k]))
@@ -234,7 +336,7 @@ class CardScene:
         tw = d.textlength(site_title, font=font(40)) + 60
         d.rounded_rectangle(((W - tw) / 2, 150, (W + tw) / 2, 215), radius=32, fill=th["chip"])
         d.text(((W - d.textlength(site_title, font=font(40))) / 2, 158), site_title, font=font(40), fill="#ffffff")
-        per = f"서울 아파트 실거래 · {f['period']}"
+        per = f"{f.get('scope', '서울')} 아파트 실거래 · {f['period']}"
         d.text(((W - d.textlength(per, font=font(40, False))) / 2, 240), per, font=font(40, False), fill=th["muted"])
         n = len(f["items"])
         self.hook = stage < 0
@@ -352,7 +454,7 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
         for i, text in enumerate(lines):
             audio = work / f"{i}.mp3"
             # 기호를 읽기 쉬운 말로 (자막은 그대로): '7~9월' → '7월부터 9월', '㎡' → '제곱미터'
-            spoken = re.sub(r"(\d+)~(\d+)월", r"\1월부터 \2월", text).replace("㎡", "제곱미터")
+            spoken = re.sub(r"(\d+)~(\d+)(년|월)", r"\1\3부터 \2\3", text).replace("㎡", "제곱미터")
             secs = tts.speak(spoken, audio, s["tts_provider"], s["voice"]) + 0.35
             parts.append((text, audio, secs))
             total += secs
@@ -393,7 +495,12 @@ def produce_due(conn, cfg, out_dir: Path, today: date | None = None) -> str | No
     end = default_end(today)
     made = {r[0] for r in conn.execute("SELECT slug FROM videos WHERE slug LIKE 'seoul-q-%'")}
     for topic in TOPICS:
-        if slug_for(topic, end) in made or not facts_for(conn, topic, end):
+        if slug_for(topic, end) in made:
+            continue
+        if topic in NATION_TOPICS:
+            from . import nation
+            nation.ensure(cfg, end, _period(end)[0], log=print)
+        if not facts_for(conn, topic, end):
             continue
         return produce(conn, cfg, topic, end, out_dir)
     return None

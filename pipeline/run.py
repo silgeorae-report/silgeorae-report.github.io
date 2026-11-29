@@ -165,7 +165,18 @@ def do_shorts(conn, cfg, summary, fake=False, tts_override=None):
 
     # 호기심 특집 ('1억으로 서울에서 살 수 있는 아파트는?' 등): 며칠에 한 편, 실패해도 다른 영상은 계속
     if cfg["shorts"].get("curiosity_every_days") and not fake:
-        from . import curiosity
+        from . import curiosity, nation
+        try:
+            # 서울 밖 특집 재료: 기간(최근 3개월)이 바뀌면 한 번만 수집 (약 300회 호출). 주제 차례와 상관없이
+            # 미리 모아 두어 다음 날 점검에서 코드 누락(거래 없는 코드)을 확인할 수 있게 한다
+            end = curiosity.default_end()
+            nd = nation.ensure(cfg, end, curiosity._period(end)[0], log=log)
+            if nd:
+                summary["nation"] = {"end_ym": end, "trades": nd["trades"], "dongs": len(nd["dongs"]),
+                                     "codes_empty": nd["codes_empty"], "failed": len(nd.get("failed", []))}
+        except Exception as e:
+            summary["nation"] = {"error": f"{type(e).__name__}: {e}"[:300]}
+            log(f"  서울 밖 수집 실패: {e}")
         try:
             slug = curiosity.produce_due(conn, cfg, shorts.VIDEO_DIR)
             if slug:
