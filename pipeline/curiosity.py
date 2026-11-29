@@ -1,0 +1,435 @@
+"""호기심 특집 숏폼: '1억으로 서울에서 살 수 있는 아파트는?', '서울에서 집값이 가장 비싼 동네 TOP 5' 같은 질문형 영상.
+
+  python -m pipeline.curiosity --topic budget_1 --out out/q.mp4      # 한 편 렌더 (업로드 없음)
+  python -m pipeline.curiosity --list                                 # 주제별 facts 미리 보기
+
+- 지역 월간 리포트(shorts.py)와 달리 Claude를 부르지 않는다. 대본은 주제별 고정 틀에 DB에서 계산한 문자열만 넣는다
+  (timelapse3d.py와 같은 방식 — 숫자 환각이 생길 수 없음). check()가 화면 밖 글의 숫자도 다시 대조한다.
+- 기간: 신고 기한이 끝난 최근 3개월(끝 달 = 이번 달 - 2개월, timelapse3d.default_end).
+- 매일 실행에서 produce_due()가 config [shorts].curiosity_every_days 간격으로 한 편씩, 아직 안 만든 주제를 차례로 만든다.
+- 영상: 질문(훅) → 카드가 하나씩 쌓임(순위는 5위부터 1위로 공개) → 댓글 질문 마무리. 마지막 화면은 카드가 다 쌓인
+  상태라 반복 재생 때 '처음 질문'으로 자연스럽게 이어진다.
+"""
+import argparse
+import json
+import re
+import shutil
+import statistics
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+from .analyze import PYEONG, prev_ym, won
+from .motion import FPS, THEMES, _chunks, _gradient, _put, _sprite, ease, render_scene
+from .regions import SEOUL
+from .render import H, W, _wrap, font
+from .timelapse3d import default_end
+
+MONTHS = 3
+MIN_DONG_TRADES = 15          # 동 평당 중위가: 3개월 거래가 이보다 적은 동은 뺀다
+MIN_GU_TRADES = 10
+BAND = (80.0, 86.0)           # 국민평형: 전용 84㎡ 안팎 (㎡)
+# 만들 순서. 같은 끝 달 안에서 한 바퀴 돌면 다음 끝 달(다음 달)에 다시 처음부터.
+TOPICS = ["budget_1", "priciest_dong", "pyeong84", "top_deals", "budget_5", "cheapest_dong", "budget_3"]
+NUM = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def _gu(code: str) -> str:
+    return SEOUL[code][0]
+
+
+def _period(end_ym: str) -> tuple[list[str], str]:
+    yms = [prev_ym(end_ym, i) for i in range(MONTHS - 1, -1, -1)]
+    a, b = yms[0], yms[-1]
+    label = (f"{a[:4]}년 {int(a[4:])}~{int(b[4:])}월" if a[:4] == b[:4]
+             else f"{a[:4]}년 {int(a[4:])}월~{b[:4]}년 {int(b[4:])}월")
+    return yms, label
+
+
+def _rows(conn, yms):
+    q = ("SELECT sgg_cd, umd, apt_name, area, price, floor, build_year, deal_date FROM trades "
+         f"WHERE canceled = 0 AND deal_ym IN ({','.join('?' * len(yms))})")
+    return [r for r in conn.execute(q, yms).fetchall() if r[0] in SEOUL]
+
+
+def _sqm(area: float) -> str:
+    return f"전용 {area:.0f}㎡(약 {area / PYEONG:.0f}평)"
+
+
+def facts_for(conn, topic: str, end_ym: str) -> dict | None:
+    """주제의 화면·대본 재료. 자료가 부족하면 None.
+
+    반환: {question, short, intro, items:[{rank, label, value, sub, say}], outro, title, tags, desc, period}
+    items 는 화면에 나오는 순서(순위형은 5위→1위)."""
+    yms, period = _period(end_ym)
+    rows = _rows(conn, yms)
+    if len(rows) < 500:
+        return None
+    total = len(rows)
+
+    if topic.startswith("budget_"):
+        eok = int(topic.split("_")[1])
+        cap = eok * 10000
+        hit = [r for r in rows if r[4] <= cap]
+        if len(hit) < 5:
+            return None
+        share = len(hit) / total * 100
+        by_gu = Counter(_gu(r[0]) for r in hit).most_common(1)[0]
+        med_area = statistics.median(r[3] for r in hit)
+        named = [r for r in hit if r[2] and not r[2].startswith("(")] or hit   # '(770-39)'처럼 이름 없는 건물 제외
+        big = max(named, key=lambda r: (r[3], -r[4]))
+        share_s = f"{share:.1f}%" if share < 10 else f"{share:.0f}%"
+        items = [
+            {"rank": "", "label": f"{eok}억 이하 거래", "value": f"{len(hit):,}건",
+             "sub": f"서울 전체 {total:,}건 중 {share_s}",
+             "say": f"{period} 서울 아파트 거래 {total:,}건 가운데 {eok}억 이하는 {len(hit):,}건, {share_s}였습니다."},
+            {"rank": "", "label": "가장 많이 거래된 곳", "value": by_gu[0], "sub": f"{by_gu[1]:,}건",
+             "say": f"가장 많이 거래된 곳은 {by_gu[0]}, {by_gu[1]:,}건입니다."},
+            {"rank": "", "label": "보통 크기(중간값)", "value": _sqm(med_area), "sub": "",
+             "say": f"크기는 중간값이 {_sqm(med_area)}입니다."},
+            {"rank": "", "label": "가장 넓은 집", "value": big[2],
+             "sub": f"{_gu(big[0])} {big[1]} · {_sqm(big[3])} · {won(big[4])}",
+             "say": f"가장 넓은 집은 {_gu(big[0])} {big[2]}, {_sqm(big[3])}이 {won(big[4])}에 거래됐습니다."},
+        ]
+        return dict(
+            period=period, question=f"{eok}억으로 서울에서 살 수 있는 아파트는?", short=f"{eok}억으로 서울 아파트?",
+            intro=f"{eok}억으로 서울에서 살 수 있는 아파트, 얼마나 될까요?",
+            items=items, outro=f"여러분이라면 {eok}억으로 어디를 고르시겠어요? 댓글로 알려 주세요.",
+            title=f"{eok}억으로 서울에서 살 수 있는 아파트는? 실거래 {len(hit):,}건 분석",
+            tags=[f"{eok}억아파트", "서울아파트", "실거래가", "내집마련", "부동산"],
+            desc=(f"{period} 서울 아파트 매매 실거래 {total:,}건 중 {eok}억 이하 {len(hit):,}건을 정리했습니다. "
+                  f"가장 많이 거래된 곳은 {by_gu[0]}, 크기 중간값은 {_sqm(med_area)}입니다."))
+
+    if topic in ("priciest_dong", "cheapest_dong"):
+        per = defaultdict(list)
+        for r in rows:
+            per[(r[0], r[1])].append(r[4] / r[3] * PYEONG)
+        ranked = sorted(((f"{_gu(g)} {u}", statistics.median(v), len(v)) for (g, u), v in per.items()
+                         if len(v) >= MIN_DONG_TRADES), key=lambda x: -x[1])
+        if len(ranked) < 10:
+            return None
+        pick = ranked[:5] if topic == "priciest_dong" else ranked[::-1][:5]
+        word = "비싼" if topic == "priciest_dong" else "싼"
+        items = []
+        for i in range(4, -1, -1):
+            name, ppp, n = pick[i]
+            items.append({"rank": f"{i + 1}위", "label": name, "value": f"평당 {won(ppp)}", "sub": f"거래 {n:,}건",
+                          "say": f"{i + 1}위, {name}. 평당 {won(ppp)}입니다." if i else
+                                 f"그리고 1위는 {name}, 평당 {won(ppp)}입니다."})
+        return dict(
+            period=period, question=f"서울에서 아파트값이 가장 {word} 동네 TOP 5", short=f"가장 {word} 동네 TOP 5",
+            intro=f"서울에서 아파트값이 가장 {word} 동네는 어디일까요? 평당 중위가로 5위부터 공개합니다.",
+            items=items,
+            outro=("이 중에 가 본 동네가 있나요? 댓글로 알려 주세요." if topic == "priciest_dong"
+                   else "여러분 동네도 순위에 있나요? 댓글로 알려 주세요."),
+            title=f"서울에서 아파트값이 가장 {word} 동네 TOP 5 ({period} 실거래)",
+            tags=["서울아파트", "아파트시세", "평당가격", "실거래가", "부동산"],
+            desc=(f"{period} 서울 아파트 매매 실거래로 동별 평당(3.3㎡) 중위가를 계산했습니다. "
+                  f"거래 {MIN_DONG_TRADES}건 이상인 동만 비교했고, 1위는 {pick[0][0]} 평당 {won(pick[0][1])}입니다."))
+
+    if topic == "top_deals":
+        best = {}
+        for r in rows:
+            k = (r[0], r[2])
+            if k not in best or r[4] > best[k][4]:
+                best[k] = r
+        pick = sorted(best.values(), key=lambda r: -r[4])[:5]
+        if len(pick) < 5:
+            return None
+        items = []
+        for i in range(4, -1, -1):
+            r = pick[i]
+            items.append({"rank": f"{i + 1}위", "label": r[2], "value": won(r[4]),
+                          "sub": f"{_gu(r[0])} {r[1]} · {_sqm(r[3])}",
+                          "say": (f"{i + 1}위, {_gu(r[0])} {r[2]}, {won(r[4])}." if i else
+                                  f"1위는 {_gu(r[0])} {r[2]}, {_sqm(r[3])}이 {won(r[4])}에 거래됐습니다.")})
+        return dict(
+            period=period, question="서울에서 가장 비싸게 팔린 아파트 TOP 5", short="최고가 거래 TOP 5",
+            intro=f"{period}, 서울에서 가장 비싸게 팔린 아파트는 어디일까요? 5위부터 공개합니다.",
+            items=items, outro="1위 가격, 예상하셨나요? 댓글로 알려 주세요.",
+            title=f"서울에서 가장 비싸게 팔린 아파트 TOP 5 ({period} 실거래)",
+            tags=["최고가아파트", "서울아파트", "실거래가", "아파트순위", "부동산"],
+            desc=(f"{period} 서울 아파트 매매 실거래 중 가장 비싼 거래 5건입니다(같은 단지는 최고가 1건만). "
+                  f"1위는 {_gu(pick[0][0])} {pick[0][2]} {won(pick[0][4])}."))
+
+    if topic == "pyeong84":
+        # 처음엔 '10억이면 어디서 몇 평?'(9~11억 거래의 면적 중간값)이었으나 구마다 거의 모두 84㎡로 같게 나와 바꿈 (11-30)
+        per = defaultdict(list)
+        for r in rows:
+            if BAND[0] <= r[3] <= BAND[1]:
+                per[_gu(r[0])].append(r[4])
+        ranked = sorted(((g, statistics.median(v), len(v)) for g, v in per.items() if len(v) >= MIN_GU_TRADES),
+                        key=lambda x: -x[1])
+        if len(ranked) < 8:
+            return None
+        low = ranked[-1]
+        ratio = f"{ranked[0][1] / low[1]:.1f}배"
+        items = []
+        for i in range(2, -1, -1):
+            g, v, n = ranked[i]
+            items.append({"rank": f"{i + 1}위", "label": g, "value": won(v), "sub": f"거래 {n:,}건",
+                          "say": f"{i + 1}위 {g}, {won(v)}." if i else f"1위는 {g}, 중간값 {won(v)}입니다."})
+        items.append({"rank": "가장 싼 곳", "label": low[0], "value": won(low[1]), "sub": f"거래 {low[2]:,}건",
+                      "say": f"가장 싼 곳은 {low[0]}, {won(low[1])}입니다."})
+        items.append({"rank": "", "label": f"{ranked[0][0]} ÷ {low[0]}", "value": ratio, "sub": "",
+                      "say": f"같은 국민평형인데 가격 차이가 {ratio}입니다."})
+        return dict(
+            period=period, question="국민평형 84㎡, 서울에서 가장 비싼 구와 싼 구", short="국민평형 84㎡ 구별 가격",
+            intro="같은 국민평형 84㎡ 아파트, 서울 어느 구가 가장 비쌀까요?",
+            items=items, outro="여러분 동네 국민평형은 얼마일까요? 댓글로 알려 주세요.",
+            title=f"국민평형 84㎡ 서울에서 가장 비싼 구 vs 가장 싼 구 ({period} 실거래)",
+            tags=["국민평형", "84제곱미터", "서울아파트", "실거래가", "부동산"],
+            desc=(f"{period} 서울 아파트 매매 중 전용 80~86㎡ 거래의 구별 가격 중간값입니다"
+                  f"(거래 {MIN_GU_TRADES}건 이상인 구). 1위 {ranked[0][0]} {won(ranked[0][1])}, "
+                  f"가장 싼 곳 {low[0]} {won(low[1])}, 차이 {ratio}."))
+    raise ValueError(f"알 수 없는 주제 {topic}")
+
+
+def slug_for(topic: str, end_ym: str) -> str:
+    return f"seoul-q-{topic.replace('_', '-')}-{end_ym}"
+
+
+def script(f: dict, site_url: str) -> dict:
+    title = f["title"][:90] + " #Shorts"
+    description = (f["desc"] + "\n\n" + f["outro"] + "\n\n"
+                   f"구별·단지별 실거래 리포트: {site_url}\n"
+                   "자료: 국토교통부 아파트 매매 실거래가 공개시스템 (계약월 기준, 해제 거래 제외). "
+                   "정보 제공 목적이며 투자 권유가 아닙니다.\n\n" + " ".join("#" + t for t in f["tags"]))
+    return {"title": title, "description": description, "tags": f["tags"]}
+
+
+def check(f: dict, sc: dict, banned=()) -> list[str]:
+    """대본·제목·설명의 숫자가 모두 화면 값(items) 또는 기간·고정 문구에서 온 것인지."""
+    allowed = {"5", "3.3", "1", "2", "3", "4", "84", "80", "86", str(MIN_DONG_TRADES), str(MIN_GU_TRADES)}
+    for it in f["items"]:
+        for k in ("rank", "label", "value", "sub"):
+            allowed |= set(NUM.findall(it[k]))
+    allowed |= set(NUM.findall(f["period"])) | set(NUM.findall(f["question"]))
+    texts = {"intro": f["intro"], "outro": f["outro"], "title": sc["title"],
+             "description": sc["description"].split("http")[0]}
+    texts.update({f"item{i}": it["say"] for i, it in enumerate(f["items"])})
+    problems = []
+    for name, text in texts.items():
+        for num in NUM.findall(text.replace("#Shorts", "")):
+            if num not in allowed:
+                problems.append(f"{name}: 근거 없는 숫자 '{num}'")
+        for phrase in banned:
+            if phrase in text:
+                problems.append(f"{name}: 금지 표현 '{phrase}'")
+    return problems
+
+
+# ---------------------------------------------------------------- 화면
+
+class CardScene:
+    """질문 제목 + 카드 목록. stage=-1 은 훅(질문만), 0..n-1 은 그 카드까지 표시(마지막 카드가 들어옴), n 은 마무리."""
+
+    def __init__(self, f: dict, stage: int, narration: str, seconds: float, theme: str, site_title: str):
+        self.f, self.stage, self.seconds = f, stage, seconds
+        self.th = th = THEMES[theme]
+        self.bg = _gradient(th)
+        d = ImageDraw.Draw(self.bg)
+        tw = d.textlength(site_title, font=font(40)) + 60
+        d.rounded_rectangle(((W - tw) / 2, 150, (W + tw) / 2, 215), radius=32, fill=th["chip"])
+        d.text(((W - d.textlength(site_title, font=font(40))) / 2, 158), site_title, font=font(40), fill="#ffffff")
+        per = f"서울 아파트 실거래 · {f['period']}"
+        d.text(((W - d.textlength(per, font=font(40, False))) / 2, 240), per, font=font(40, False), fill=th["muted"])
+        n = len(f["items"])
+        self.hook = stage < 0
+        self.q_big = _sprite(f["question"], font(104), th["text"], W - 160)
+        self.q_small = _sprite(f["short"], font(72), th["accent"])
+        self.cards = [self._card(it, i == n - 1) for i, it in enumerate(f["items"])]
+        self.cta = _sprite("댓글로 알려 주세요", font(56), th["accent"]) if stage >= n else None
+        self.caps = _chunks(narration, 16)
+        tot = sum(len(c) for c in self.caps) or 1
+        acc, self.cap_at = 0, []
+        for c in self.caps:
+            self.cap_at.append(max(0.3, seconds - 0.35) * acc / tot)
+            acc += len(c)
+        self.cap_sprites = [self._caption(c) for c in self.caps]
+
+    def _card(self, it: dict, last: bool) -> Image.Image:
+        th = self.th
+        h = 170 if it["sub"] else 130
+        img = Image.new("RGBA", (W - 120, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        fill = (255, 255, 255, 30) if not last else (255, 255, 255, 48)
+        d.rounded_rectangle((0, 0, W - 121, h - 1), radius=26, fill=fill,
+                            outline=th["accent"] if last else th["grid"], width=4 if last else 2)
+        x = 34
+        if it["rank"]:
+            rf = font(50)
+            d.text((x, 30), it["rank"], font=rf, fill=th["accent"])
+            x += d.textlength(it["rank"], font=rf) + 26
+        lf = font(50)
+        label = it["label"]
+        while d.textlength(label, font=lf) > W - 120 - x - 40 and len(label) > 4:
+            label = label[:-2] + "…"
+        d.text((x, 30), label, font=lf, fill=th["text"])
+        vf = font(44)
+        val = it["value"]
+        if it["sub"]:
+            d.text((x, 98), val, font=vf, fill=th["accent"])
+            sub = it["sub"]
+            sf = font(36, False)
+            vx = x + d.textlength(val, font=vf) + 24
+            while d.textlength(sub, font=sf) > W - 120 - vx - 30 and len(sub) > 4:
+                sub = sub[:-2] + "…"
+            if vx < W - 300:
+                d.text((vx, 108), sub, font=sf, fill=th["muted"])
+        else:
+            d.text((W - 160 - d.textlength(val, font=vf), 36), val, font=vf, fill=th["accent"])
+        full = Image.new("RGBA", (W, h), (0, 0, 0, 0))     # _put 은 x=0 에 붙이므로 화면 폭으로 맞춘다
+        full.paste(img, (60, 0), img)
+        return full
+
+    def _caption(self, text: str) -> Image.Image:
+        f = font(60)
+        probe = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+        lines = _wrap(probe, text, f, W - 160)
+        h = len(lines) * 80 + 40
+        img = Image.new("RGBA", (W, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        wmax = max(d.textlength(x, font=f) for x in lines) + 90
+        d.rounded_rectangle(((W - wmax) / 2, 0, (W + wmax) / 2, h), radius=28, fill=self.th["cap"])
+        for i, line in enumerate(lines):
+            d.text(((W - d.textlength(line, font=f)) / 2, 18 + i * 80), line, font=f, fill="#ffffff")
+        return img
+
+    def frame(self, t: float, progress: float) -> Image.Image:
+        fr = self.bg.copy()
+        n = len(self.cards)
+        if self.hook:
+            _put(fr, self.q_big, 560, t, 0.0, 0.5)
+            d = ImageDraw.Draw(fr)
+            w = int((W - 360) * ease((t - 0.4) / 0.8))
+            d.rounded_rectangle((180, 560 + self.q_big.height + 50, 180 + max(w, 8), 572 + self.q_big.height + 50),
+                                radius=6, fill=self.th["accent"])
+        else:
+            fr.paste(self.q_small, (0, 330), self.q_small)
+            shown = min(self.stage + 1, n)
+            gap = 24
+            total_h = sum(c.height for c in self.cards[:n]) + gap * (n - 1)
+            y = 470 + max(0, (900 - total_h) // 2)
+            for i in range(shown):
+                c = self.cards[i]
+                if i == self.stage:          # 이번 장면에 새로 들어오는 카드
+                    _put(fr, c, y, t, 0.15, 0.45, 60)
+                else:
+                    fr.paste(c, (0, y), c)
+                y += c.height + gap
+            if self.cta is not None:
+                _put(fr, self.cta, y + 20, t, 0.3)
+        idx = max(i for i, at in enumerate(self.cap_at) if at <= t)
+        cap = self.cap_sprites[idx]
+        _put(fr, cap, 1660 - cap.height // 2, t, self.cap_at[idx], 0.18, 18)
+        ImageDraw.Draw(fr).rectangle((0, 0, int(W * progress), 10), fill=self.th["accent"])
+        return fr
+
+
+def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
+    """한 편을 렌더해 videos 에 'rendered'로 넣는다 (업로드는 기존 흐름). slug 반환."""
+    from . import db, render, tts
+    f = facts_for(conn, topic, end_ym)
+    if not f:
+        raise ValueError(f"{topic}: 자료 부족")
+    site = cfg["site"]
+    sc = script(f, f"{site['base_url']}/")
+    slug = slug_for(topic, end_ym)
+    problems = check(f, sc, cfg["quality"]["banned_phrases"])
+    if problems:
+        db.log_rejection(conn, "video:" + slug, problems)
+        raise ValueError("; ".join(problems[:3]))
+    s = cfg["shorts"]
+    theme = ["midnight", "ember", "forest"][TOPICS.index(topic) % 3] if topic in TOPICS else "midnight"
+    lines = [f["intro"]] + [it["say"] for it in f["items"]] + [f["outro"]]
+    work = out_dir / f"_{slug}"
+    work.mkdir(parents=True, exist_ok=True)
+    try:
+        parts, total = [], 0.0
+        for i, text in enumerate(lines):
+            audio = work / f"{i}.mp3"
+            # 기호를 읽기 쉬운 말로 (자막은 그대로): '7~9월' → '7월부터 9월', '㎡' → '제곱미터'
+            spoken = re.sub(r"(\d+)~(\d+)월", r"\1월부터 \2월", text).replace("㎡", "제곱미터")
+            secs = tts.speak(spoken, audio, s["tts_provider"], s["voice"]) + 0.35
+            parts.append((text, audio, secs))
+            total += secs
+        if total > s["max_seconds"]:
+            raise ValueError(f"영상 길이 {total:.1f}초 > {s['max_seconds']}초")
+        segs, offset = [], 0.0
+        for i, (text, audio, secs) in enumerate(parts):
+            scene = CardScene(f, i - 1, text, secs, theme, site["title"])
+            if i == 0:
+                scene.frame(secs - 0.1, 0.0).save(out_dir / f"{slug}.jpg", quality=90)
+            seg = work / f"{i}.mp4"
+            render_scene(scene, audio, seg, offset, total)
+            segs.append(seg)
+            offset += secs
+        render.concat(segs, out_dir / f"{slug}.mp4")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    ts = db.now_iso()
+    conn.execute(
+        """INSERT OR REPLACE INTO videos (slug, title, description, tags, seconds, status,
+               created_at, updated_at, variant) VALUES (?, ?, ?, ?, ?, 'rendered', ?, ?, ?)""",
+        (slug, sc["title"], sc["description"], json.dumps(sc["tags"], ensure_ascii=False), round(total, 1), ts, ts,
+         json.dumps({"format": "curiosity", "topic": topic}, ensure_ascii=False)))
+    conn.commit()
+    return slug
+
+
+def produce_due(conn, cfg, out_dir: Path, today: date | None = None) -> str | None:
+    """마지막 특집에서 curiosity_every_days 일이 지났으면 아직 안 만든 다음 주제 한 편. 만들 게 없으면 None.
+    자료가 부족한 주제(예: 거래가 적은 달의 '1억 이하')는 건너뛰고 다음 주제로 간다."""
+    every = int(cfg["shorts"].get("curiosity_every_days", 0) or 0)
+    if every <= 0:
+        return None
+    last = conn.execute("SELECT MAX(created_at) FROM videos WHERE slug LIKE 'seoul-q-%'").fetchone()[0]
+    # 매일 실행 시각이 몇 분씩 흔들리므로 2시간 여유를 둔다
+    if last and datetime.fromisoformat(last) > datetime.now(timezone.utc) - timedelta(days=every) + timedelta(hours=2):
+        return None
+    end = default_end(today)
+    made = {r[0] for r in conn.execute("SELECT slug FROM videos WHERE slug LIKE 'seoul-q-%'")}
+    for topic in TOPICS:
+        if slug_for(topic, end) in made or not facts_for(conn, topic, end):
+            continue
+        return produce(conn, cfg, topic, end, out_dir)
+    return None
+
+
+def main():
+    from . import db
+    from .config import load_config as load
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--topic", default=TOPICS[0], choices=TOPICS)
+    ap.add_argument("--end", default=None)
+    ap.add_argument("--out", default="out")
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--frames", default="", help="장면 번호:초 (예: -1:2,2:3,5:4) 프레임 PNG만 저장")
+    a = ap.parse_args()
+    conn = db.connect()
+    end = a.end or default_end()
+    if a.list:
+        for t in TOPICS:
+            f = facts_for(conn, t, end)
+            print(t, json.dumps(f, ensure_ascii=False, indent=1) if f else "자료 부족")
+        return
+    if a.frames:
+        f = facts_for(conn, a.topic, end)
+        out = Path(a.out)
+        out.mkdir(parents=True, exist_ok=True)
+        for spec in a.frames.split(","):
+            st, sec = spec.split(":")
+            sc = CardScene(f, int(st), "자막 미리보기 문장입니다", 4.0, "midnight", "실거래가 리포트")
+            p = out / f"{a.topic}_{st}.png"
+            sc.frame(float(sec), 0.5).save(p)
+            print(p)
+        return
+    cfg = load()
+    print(produce(conn, cfg, a.topic, end, Path(a.out)))
+
+
+if __name__ == "__main__":
+    main()

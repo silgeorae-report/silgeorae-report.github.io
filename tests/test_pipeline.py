@@ -574,3 +574,44 @@ class DataAsOfTest(unittest.TestCase):
         self.assertEqual(run.data_as_of(conn, {"errors": []}, now), "2026-11-28")
         failed = {"errors": ["collect: CollectError: API 인증 오류: HTTP 에러"]}
         self.assertEqual(run.data_as_of(conn, failed, now), "2026-11-27")  # UTC 16:10 = KST 다음 날 01:10
+
+
+class CuriosityTest(unittest.TestCase):
+    def test_topics_facts_check_and_frames(self):
+        from pipeline import curiosity as q
+        from pipeline.regions import SEOUL
+        cfg = load_config()
+        today = date(2026, 11, 30)
+        with tempfile.TemporaryDirectory() as tmp:
+            conn = db.connect(Path(tmp) / "t.db")
+            db.upsert_trades(conn, make_trades(list(SEOUL), today=today))
+            end = q.default_end(today)
+            self.assertEqual(end, "202609")
+            self.assertEqual(q._period(end)[1], "2026년 7~9월")
+            made = 0
+            for t in q.TOPICS:
+                f = q.facts_for(conn, t, end)
+                if not f:
+                    continue
+                made += 1
+                sc = q.script(f, "https://example.com/")
+                self.assertEqual(q.check(f, sc, cfg["quality"]["banned_phrases"]), [], t)  # 숫자는 모두 화면 값에서
+                self.assertTrue(sc["title"].endswith("#Shorts"))
+                for st in (-1, 0, len(f["items"])):
+                    self.assertEqual(q.CardScene(f, st, f["intro"], 3.0, "midnight", "리포트").frame(2.0, .5).size,
+                                     (1080, 1920))
+                if t.startswith(("priciest", "cheapest", "top_deals")):
+                    self.assertEqual([i["rank"] for i in f["items"]], ["5위", "4위", "3위", "2위", "1위"])
+            self.assertGreater(made, 0)
+            # 근거 없는 숫자는 걸러낸다
+            f = q.facts_for(conn, "top_deals", end)
+            f["outro"] = "1위 가격이 999억이면 어떨까요?"
+            self.assertTrue(q.check(f, q.script(f, "https://example.com/"))[0].startswith("outro"))
+            # 간격: 최근 특집이 있으면 만들지 않는다
+            conn.execute("INSERT INTO videos (slug, title, description, tags, seconds, status, created_at, updated_at)"
+                         " VALUES ('seoul-q-budget-1-202609', '', '', '[]', 1, 'uploaded', ?, ?)",
+                         (db.now_iso(), db.now_iso()))
+            cfg2 = dict(cfg, shorts=dict(cfg["shorts"], curiosity_every_days=2))
+            self.assertIsNone(q.produce_due(conn, cfg2, Path(tmp), today))
+            conn.close()
+        self.assertEqual(q.slug_for("budget_1", "202609"), "seoul-q-budget-1-202609")

@@ -163,6 +163,18 @@ def do_shorts(conn, cfg, summary, fake=False, tts_override=None):
             failed.append({"slug": "seoul-3d", "problems": [f"{type(e).__name__}: {e}"[:300]]})
             log(f"  3D 타임랩스 실패: {e}")
 
+    # 호기심 특집 ('1억으로 서울에서 살 수 있는 아파트는?' 등): 며칠에 한 편, 실패해도 다른 영상은 계속
+    if cfg["shorts"].get("curiosity_every_days") and not fake:
+        from . import curiosity
+        try:
+            slug = curiosity.produce_due(conn, cfg, shorts.VIDEO_DIR)
+            if slug:
+                made.append(slug)
+                log(f"  호기심 특집 완성 {slug}")
+        except Exception as e:
+            failed.append({"slug": "seoul-q", "problems": [f"{type(e).__name__}: {e}"[:300]]})
+            log(f"  호기심 특집 실패: {e}")
+
     uploaded = []
     if can_upload:
         for v in conn.execute("SELECT * FROM videos WHERE status IN ('rendered','upload_failed')").fetchall():
