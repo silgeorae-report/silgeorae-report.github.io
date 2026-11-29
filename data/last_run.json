@@ -5,62 +5,67 @@
     "collect: CollectError: API 인증 오류: HTTP 에러"
   ],
   "published": [
-    "apt-11740-187063b992",
-    "apt-11740-d7e3ef2080",
-    "apt-11305-08a1c910b5",
-    "apt-11710-ff201c8e9d",
-    "apt-11230-2726da8289",
-    "apt-11380-7d773f7156",
-    "apt-11500-150b5a053c",
-    "apt-11500-2a1352bdd2"
+    "apt-11290-581b76b675",
+    "apt-11260-fa4ecdeeb7",
+    "apt-11320-e8ebdc76ed",
+    "apt-11350-3b64391af3",
+    "apt-11500-213a1cfd3a",
+    "apt-11350-5a61160508",
+    "apt-11500-65166c0c0b",
+    "apt-11260-69d2939bdf"
   ],
   "rejected": [],
   "usage": {
-    "input_tokens": 4,
-    "output_tokens": 3364,
-    "cache_read_input_tokens": 1735,
-    "calls": 2
+    "input_tokens": 6,
+    "output_tokens": 3290,
+    "cache_read_input_tokens": 1787,
+    "calls": 3
   },
   "learn": {
     "collected": {
-      "youtube": 31,
-      "tiktok": 76
+      "youtube": 33,
+      "tiktok": 95
     },
-    "scored": 31,
+    "scored": 33,
     "weights": {
       "theme": {
-        "midnight": 1.19,
-        "ember": 1.18,
+        "midnight": 1.27,
+        "ember": 1.1,
         "paper": 1.0,
-        "forest": 0.89
+        "forest": 0.81
       },
       "hook": {
-        "question": 1.14,
+        "question": 1.24,
         "number": 1.0,
-        "contrast": 1.18
+        "contrast": 1.08
       },
       "photo": {
-        "on": 0.98,
+        "on": 0.91,
         "off": 1.0,
         "clip": 1.37
+      },
+      "outro": {
+        "comment": 1.0,
+        "loop": 1.0
       }
     },
     "samples": {
       "theme": {
         "ember": 5,
         "forest": 7,
-        "midnight": 8,
+        "midnight": 10,
         "paper": 2
       },
       "hook": {
         "contrast": 12,
-        "question": 8,
+        "question": 10,
         "number": 2
       },
       "photo": {
-        "clip": 11,
+        "clip": 13,
         "on": 7
-      }
+      },
+      "outro": {}
     },
     "lessons": [
       "제목에 '거래량·중위가·최고가' 같은 항목 나열만 쓰지 말고, 그 달 최고가를 기록한 단지의 실명과 실제 거래가를 함께 넣어 구체적인 사례를 보여 주세요.",
@@ -70,14 +75,16 @@
   },
   "shorts": {
     "made": [
-      "seoul-seocho-2026-09",
-      "seoul-dongdaemun-2026-09"
+      "seoul-gwanak-2026-09",
+      "seoul-seodaemun-2026-09",
+      "seoul-q-budget-1-202609"
     ],
     "failed": [],
     "uploaded": [
-      "O9turIWxwNM",
-      "XfQgDvi0Czs"
+      "gqTOB1USOjo",
+      "wcAm85bOlFI",
+      "t1wI8CHgkX8"
     ]
   },
-  "site_posts": 109
+  "site_posts": 117
 }
