@@ -86,9 +86,9 @@ footer { color: var(--muted); font-size: .82rem }
       <div class="ch ok"><span class="name">TikTok</span><span class="pill ok">운영 중</span>
         <span class="num">17 <small>편 공개</small></span>
         <span class="note">11-28 강남·영등포 게시 · 11-29 08:10 서초·동대문 예정 · 누적 조회 696 (측정 17편, 중앙값 0)</span></div>
-      <div class="ch bad"><span class="name">데이터 수집</span><span class="pill bad">이틀 연속 실패</span>
+      <div class="ch warn"><span class="name">데이터 수집</span><span class="pill warn">포털 점검 중</span>
         <span class="num">25 <small>개 구</small></span>
-        <span class="note">11-28·11-29 공공데이터포털이 ‘HTTP ERROR’ 인증 오류를 돌려 수집 중단 (주소는 정상 응답) — 키·활용신청 상태 확인 필요(사용자 할 일). 글은 11-27까지 자료로 계속 작성</span></div>
+        <span class="note">공공데이터포털 정기점검(11-27 22:00 ~ 11-30 06:00)으로 11-28·11-29 수집 중단 — 활용신청 승인·트래픽 정상, 할 일 없음. 12-01 01:00 실행에서 자동 복구 예정. 글은 11-27까지 자료로 계속 작성</span></div>
     </div>
   </section>
 
@@ -122,7 +122,7 @@ footer { color: var(--muted); font-size: .82rem }
     <div class="box">
       <h2>사용자가 할 일</h2>
       <ul>
-        <li><b>공공데이터포털 수집 이틀 연속 실패</b> — data.go.kr 마이페이지에서 아파트 매매 실거래가 API 활용신청 상태(승인·만료·트래픽)와 인증키, 공지(점검·주소 변경) 확인. 새 키는 Claude와 대화에서 등록</li>
+        <li class="done">공공데이터포털 수집 실패 확인 — 원인은 포털 정기점검, 할 일 없음 (11-29)</li>
         <li class="done">네이버 서치어드바이저 소유확인·사이트맵·RSS 제출 (11-27)</li>
         <li><b>Instagram 조회 수집 권한</b> — 인사이트 요청이 ‘권한 없음(code 10)’으로 거부됨. 시스템 사용자 토큰을 instagram_manage_insights 권한 포함해 새로 발급 (등록은 Claude와 대화에서). 게시는 정상</li>
         <li class="done">예약 작업 승인 대기 멈춤(11-22~24) — 11-25·26 점검, 11-25 TikTok 모두 무인 완주로 해결된 것으로 봄</li>
@@ -212,6 +212,7 @@ footer { color: var(--muted); font-size: .82rem }
     <div class="tablewrap"><table>
       <thead><tr><th>날짜</th><th>변경</th><th>커밋</th></tr></thead>
       <tbody>
+        <tr><td class="date">11-29</td><td>수집 실패 원인 확인: 공공데이터포털 정기점검(~11-30 06:00). 활용신청 승인·트래픽 정상 → 사용자 할 일 닫음. 실적: YouTube 누적 약 6,469 · TikTok 890(19편)</td><td class="c">—</td></tr>
         <tr><td class="date">11-29</td><td>매일 점검(02:00 무인 완주): 수집 이틀째 공공데이터포털 ‘HTTP ERROR’로 실패 → 사용자 확인 요청. 글 8편·숏츠 2편(서초·동대문) 정상 게시, 검토 결과 수정 없음. 채널 대조 YouTube 37·TikTok 17 모두 기록과 일치</td><td class="c">—</td></tr>
         <tr><td class="date">11-28</td><td>매일 점검(02:00 무인 완주): 수집이 공공데이터포털 오류로 실패했지만 글 7편·숏츠 2편(강남·영등포) 정상 게시. 수집 실패일의 글 기준일 표기 수정, 주공2 단정 표현 1곳 수정. 채널 대조 YouTube 35·TikTok 15 모두 기록과 일치</td><td class="c">c240e69</td></tr>
         <tr><td class="date">11-27</td><td>세 채널 공동 채널 업로드 감시판 참여 — 첫 대조: YouTube 33편·TikTok 15편 모두 우리 기록과 일치, 다른 채널 영상 없음. 크롬 2개 연결 대비 TikTok 업로드 전 계정 확인 추가</td><td class="c">—</td></tr>
