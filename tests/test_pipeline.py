@@ -123,6 +123,12 @@ class QATest(unittest.TestCase):
         # 같은 값을 두 번 나열하지 않는다
         self.assertEqual(qa.fill("각각 {{p}}, {{q}}으로 {{p}}, 7건", {"p": "6건", "q": "6건"}),
                          "각각 6건으로 6건, 7건")
+        # 직접 쓴 '단지(N건)' 뒤 조사, 계약된 거래를 '매물'이라 부른 것 (12-01 반려 사유)
+        self.assertEqual(qa.fill("둔촌푸르지오(4건), 고덕그라시움(3건)가 뒤를, 한신(5건)는", {}),
+                         "둔촌푸르지오(4건), 고덕그라시움(3건)이 뒤를, 한신(5건)은")
+        self.assertEqual(qa.fill("7층 매물이 18억, 128.81㎡ 7층 매물로, 2층 매물은", {}),
+                         "7층 거래가 18억, 128.81㎡ 7층 거래로, 2층 거래는")
+        self.assertEqual(qa.fill("매물 정보는 알 수 없습니다", {}), "매물 정보는 알 수 없습니다")
 
     def test_render_fills(self):
         out = qa.render(self.draft("거래 {{trade_count}}"), self.facts, {"top10": "|a|"}, "/c.png", "alt")
@@ -132,6 +138,19 @@ class QATest(unittest.TestCase):
 
 
 class EndToEndTest(unittest.TestCase):
+    def test_prev_month_waits_until_mid_month(self):
+        # 월초에는 지난달 신고가 덜 들어와 거래 급감처럼 보이므로 지지난달만 쓴다 (12-01 노원 -55%)
+        cfg = load_config()
+        with tempfile.TemporaryDirectory() as tmp:
+            conn = db.connect(Path(tmp) / "t.db")
+            db.upsert_trades(conn, make_trades(["11680"], today=date(2026, 12, 20)))
+            early = {j["ym"] for j in generate.plan(conn, cfg, date(2026, 12, 1)) if j["kind"] == "gu_monthly"}
+            late = {j["ym"] for j in generate.plan(conn, cfg, date(2026, 12, 15)) if j["kind"] == "gu_monthly"}
+            conn.close()
+            self.assertNotIn("202611", early)
+            self.assertIn("202610", early)
+            self.assertIn("202611", late)
+
     def test_demo_pipeline(self):
         cfg = load_config()
         with tempfile.TemporaryDirectory() as tmp:

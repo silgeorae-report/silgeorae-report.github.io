@@ -145,11 +145,17 @@ def fill(text: str, facts: dict) -> str:
     text = PLACEHOLDER.sub(lambda m: str(facts[m.group(1)]), text)
     # 음수 변화율 뒤에 감소 표현이 오면 부호를 뺀다 ("-13.2% 낮아졌다" → "13.2% 낮아졌다")
     text = _DOUBLE_NEG.sub(r"\1 \2", text)
+    # 단지명(건수) 뒤 조사를 단지명 받침에 맞춘다 ("한신(5건)가" → "한신(5건)이") — 12-01 반려 2편
+    text = _PAREN_COUNT_JOSA.sub(lambda m: m.group(1) + m.group(2) + _pick(m.group(3), _jong(m.group(1))), text)
+    # 계약된 거래를 '매물'이라 부르지 않는다 ("7층 매물이" → "7층 거래가") — 12-01 반려 3편
+    text = _MAEMUL.sub(lambda m: m.group(1) + "거래" + (_pick(m.group(2), 0) if m.group(2) else ""), text)
     # 같은 값을 두 번 나열한 표현을 줄인다 ("각각 6건, 6건으로" → "각각 6건으로")
     return _SAME_TWICE.sub(r"각각 \1", text)
 
 
 _SAME_TWICE = re.compile(r"각각 (\d[\d,.]*[가-힣%]+), \1(?!\d)")
+_PAREN_COUNT_JOSA = re.compile(r"([가-힣A-Za-z0-9]+)(\(\d[\d,]*건\))(이|가|은|는|과|와|을|를)(?![가-힣])")
+_MAEMUL = re.compile(r"((?:\d+층|㎡|\d+세대)\s?)매물(으로|이|가|은|는|을|를|로)?(?![가-힣])")
 _DOUBLE_NEG = re.compile(r"-(\d+(?:\.\d+)?%) ?(낮|줄|떨어|내|하락|감소)")
 
 

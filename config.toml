@@ -28,6 +28,7 @@ effort = "medium"
 max_new_posts_per_run = 8     # 하루 생성/갱신 상한 (구독 한도·스팸 신호 제어)
 min_trades_for_complex = 5    # 단지 페이지 생성 최소 거래 건수
 regenerate_growth = 0.15      # 거래 건수가 이 비율 이상 늘면 글을 다시 작성(갱신)
+prev_month_min_day = 15       # 지난달 구 리포트는 이번 달 이 날짜부터 (월초엔 신고가 덜 들어와 거래 급감처럼 보임)
 llm_review = true             # 규칙 검사 통과 후 Claude 2차 검수 실행
 
 [quality]

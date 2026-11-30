@@ -26,7 +26,12 @@ def plan(conn, cfg, today: date) -> list[dict]:
         return None
 
     # 1) 구별 월간 리포트: 지난달, 지지난달 (이번 달은 신고가 덜 들어와 제외)
-    for ym in (analyze.prev_ym(cur, 1), analyze.prev_ym(cur, 2)):
+    #    지난달도 신고 기한(계약 후 30일)이 막 시작된 월초에는 거래가 절반도 안 잡혀 '거래 급감'으로 잘못 읽힌다
+    #    (12-01 노원 -55%) → 이번 달 prev_month_min_day 일부터 쓴다.
+    yms = [analyze.prev_ym(cur, 2)]
+    if today.day >= g.get("prev_month_min_day", 15):
+        yms.insert(0, analyze.prev_ym(cur, 1))
+    for ym in yms:
         for sgg, (name, slug_) in regions.items():
             n = conn.execute("SELECT COUNT(*) FROM trades WHERE canceled=0 AND sgg_cd=? AND deal_ym=?",
                              (sgg, ym)).fetchone()[0]
