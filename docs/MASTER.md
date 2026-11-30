@@ -63,7 +63,7 @@
 | `pipeline/analyze.py` | 구·월별 facts 계산 (median_ppp=3.3㎡당, top_apt_umd=최고가 단지 동, top_umd=거래 최다 동) |
 | `pipeline/write.py` | Claude CLI 호출, 글쓰기 지침(facts 정의), 2차 검수 프롬프트 |
 | `pipeline/qa.py` | 규칙 검사(근거 없는 숫자·금지어·마커), 플레이스홀더 채우기와 조사 자동 교정 |
-| `pipeline/generate.py` | 글 계획·생성. 지적을 피드백으로 최대 3회 작성 |
+| `pipeline/generate.py` | 글 계획·생성. 지적을 피드백으로 최대 3회 작성. 지난달 구 리포트는 이번 달 `prev_month_min_day`(15)일부터 (월초엔 신고가 덜 들어옴) |
 | `pipeline/shorts.py`, `tts.py` | 숏츠 대본 검사·제작 흐름·음성(edge → gTTS) |
 | `pipeline/motion.py` (+`render.py` 공용 글꼴·합치기) | 모션 인포그래픽 렌더러: 카운트업, 막대·선·순위 애니메이션, 구절 자막, 진행 막대, 테마 |
 | `pipeline/curiosity.py` | 호기심 특집 숏폼(1억으로 살 수 있는 아파트·예산별 국민평형 지도·가장 비싼/싼 동네 TOP 5·국민평형 구별 가격·최고가 거래 TOP 5). 예산 지도는 `MapScene`(구 경계 지도를 구간마다 칠함). Claude 없이 DB 계산값만 고정 틀에 넣음, `[shorts] curiosity_every_days`(2일) 간격으로 한 편씩. 기획·후보는 `docs/CONTENT_PLAN.md`. 일괄 매각(같은 단지·같은 날 직거래 5건 이상) 제외 |
