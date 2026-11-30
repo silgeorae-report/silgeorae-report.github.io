@@ -44,6 +44,11 @@
    "views": 0,
    "likes": 0,
    "comments": 0
+  },
+  "2026-11-30": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
   }
  },
  "seoul-seodaemun-2026-10": {
@@ -88,6 +93,11 @@
    "comments": 0
   },
   "2026-11-29": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
+  },
+  "2026-11-30": {
    "views": 0,
    "likes": 0,
    "comments": 0
@@ -138,6 +148,11 @@
    "views": 0,
    "likes": 0,
    "comments": 0
+  },
+  "2026-11-30": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
   }
  },
  "seoul-seocho-2026-10": {
@@ -177,6 +192,11 @@
    "comments": 0
   },
   "2026-11-29": {
+   "views": 3,
+   "likes": 0,
+   "comments": 0
+  },
+  "2026-11-30": {
    "views": 3,
    "likes": 0,
    "comments": 0
@@ -222,6 +242,11 @@
    "views": 0,
    "likes": 0,
    "comments": 0
+  },
+  "2026-11-30": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
   }
  },
  "seoul-yeongdeungpo-2026-10": {
@@ -264,6 +289,11 @@
    "views": 0,
    "likes": 0,
    "comments": 0
+  },
+  "2026-11-30": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
   }
  },
  "seoul-geumcheon-2026-10": {
@@ -298,6 +328,11 @@
    "comments": 0
   },
   "2026-11-29": {
+   "views": 97,
+   "likes": 0,
+   "comments": 0
+  },
+  "2026-11-30": {
    "views": 97,
    "likes": 0,
    "comments": 0
@@ -338,6 +373,11 @@
    "views": 81,
    "likes": 0,
    "comments": 0
+  },
+  "2026-11-30": {
+   "views": 81,
+   "likes": 0,
+   "comments": 0
   }
  },
  "seoul-jung-2026-10": {
@@ -375,6 +415,11 @@
    "views": 139,
    "likes": 1,
    "comments": 0
+  },
+  "2026-11-30": {
+   "views": 139,
+   "likes": 1,
+   "comments": 0
   }
  },
  "seoul-dobong-2026-09": {
@@ -404,6 +449,11 @@
    "comments": 0
   },
   "2026-11-29": {
+   "views": 136,
+   "likes": 1,
+   "comments": 0
+  },
+  "2026-11-30": {
    "views": 136,
    "likes": 1,
    "comments": 0
@@ -439,6 +489,11 @@
    "views": 0,
    "likes": 0,
    "comments": 0
+  },
+  "2026-11-30": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
   }
  },
  "seoul-eunpyeong-2026-09": {
@@ -468,6 +523,11 @@
    "comments": 0
   },
   "2026-11-29": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
+  },
+  "2026-11-30": {
    "views": 0,
    "likes": 0,
    "comments": 0
@@ -503,6 +563,11 @@
    "views": 0,
    "likes": 0,
    "comments": 0
+  },
+  "2026-11-30": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
   }
  },
  "seoul-jungnang-2026-09": {
@@ -527,7 +592,7 @@
    "comments": 0
   },
   "2026-11-30": {
-   "views": 167,
+   "views": 169,
    "likes": 1,
    "comments": 0
   }
@@ -550,6 +615,11 @@
   },
   "2026-11-29": {
    "views": 151,
+   "likes": 1,
+   "comments": 0
+  },
+  "2026-11-30": {
+   "views": 156,
    "likes": 1,
    "comments": 0
   }
@@ -627,7 +697,7 @@
    "comments": 0
   },
   "2026-11-30": {
-   "views": 107,
+   "views": 109,
    "likes": 0,
    "comments": 0
   }
@@ -639,7 +709,21 @@
    "comments": 0
   },
   "2026-11-30": {
-   "views": 101,
+   "views": 234,
+   "likes": 0,
+   "comments": 0
+  }
+ },
+ "seoul-eunpyeong-2026-11": {
+  "2026-11-30": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
+  }
+ },
+ "seoul-seodaemun-2026-09": {
+  "2026-11-30": {
+   "views": 0,
    "likes": 0,
    "comments": 0
   }
