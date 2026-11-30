@@ -1,48 +1,72 @@
 {
   "command": "all",
   "demo": false,
-  "errors": [
-    "collect: CollectError: API 인증 오류: HTTP 에러"
-  ],
+  "errors": [],
+  "collected_new": 344,
+  "collect_errors": [],
   "published": [
-    "apt-11290-581b76b675",
-    "apt-11260-fa4ecdeeb7",
-    "apt-11320-e8ebdc76ed",
-    "apt-11350-3b64391af3",
-    "apt-11500-213a1cfd3a",
-    "apt-11350-5a61160508",
-    "apt-11500-65166c0c0b",
-    "apt-11260-69d2939bdf"
+    "seoul-nowon-2026-11",
+    "seoul-eunpyeong-2026-11",
+    "seoul-songpa-2026-11",
+    "seoul-guro-2026-11"
   ],
-  "rejected": [],
+  "rejected": [
+    {
+      "slug": "seoul-gangseo-2026-11",
+      "problems": [
+        "2차 검수: 본문 '최고가 거래와 신고가 현황' 단락의 '2026-11-11에 7층 매물이 18억 1,000만원에 거래됐습니다'는 이미 계약된 거래를 '매물'(아직 팔리지 않은 집)이라고 불러 용어를 잘못 썼습니다. 예: '2026-11-11 계약된 7층 거래로, 거래 금액은 18억 1,000만원입니다'로 고치세요.",
+        "2차 검수: FAQ 두 번째 답변의 '화곡동 강서힐스테이트 전용 128.81㎡ 7층 매물로'도 계약된 거래를 '매물'이라고 썼습니다. 예: '전용 128.81㎡ 7층 거래로, 2026-11-11에 18억 1,000만원에 계약됐습니다'로 고치세요."
+      ]
+    },
+    {
+      "slug": "seoul-seongbuk-2026-11",
+      "problems": [
+        "2차 검수: 최고가 거래 단락: '전용 122.44㎡, 4층 매물이 2026-11-03에 16억 8,000만원에 거래됐습니다' — 이미 계약된 거래를 '매물'이라 부르는 것은 부정확함. '전용 122.44㎡, 4층 거래가 2026-11-03에 16억 8,000만원에 체결됐습니다' 등으로 수정 필요.",
+        "2차 검수: 조사 오류: '한신(5건)가 뒤를 이었습니다' → '한신(5건)이 뒤를 이었습니다'로 수정 필요."
+      ]
+    },
+    {
+      "slug": "seoul-dobong-2026-11",
+      "problems": [
+        "2차 검수: '최고가 거래와 신고가' 단락과 FAQ에서 계약이 끝난 거래를 '2층 매물이 … 거래됐습니다', '2층 매물로, … 거래됐습니다'라고 썼습니다. 매물은 아직 팔리지 않은 집이므로 잘못된 표현입니다. '전용 99.75㎡ 2층 거래로, 2026-11-11에 12억 4,000만원에 계약됐습니다'처럼 고쳐야 합니다."
+      ]
+    },
+    {
+      "slug": "seoul-gangdong-2026-11",
+      "problems": [
+        "2차 검수: 조사 오류: '둔촌푸르지오(4건), 고덕그라시움(3건)가 뒤를 이었습니다'에서 '고덕그라시움'은 받침으로 끝나므로 '고덕그라시움(3건)이 뒤를 이었습니다'로 고쳐야 함.",
+        "2차 검수: facts에 없는 단지 특성을 근거로 함: '전체 거래가 줄어든 가운데서도 대단지를 중심으로 거래가 이어진 모습입니다'는 facts에 없는 단지 규모(대단지 여부)를 근거로 거래 흐름을 해석함. facts에는 단지별 거래 건수만 있으므로 이 문장을 지우거나 '거래 건수 상위 단지는 위와 같습니다' 정도로 바꿔야 함."
+      ]
+    }
+  ],
   "usage": {
     "input_tokens": 6,
-    "output_tokens": 3290,
-    "cache_read_input_tokens": 1787,
+    "output_tokens": 4714,
+    "cache_read_input_tokens": 3574,
     "calls": 3
   },
   "learn": {
     "collected": {
-      "youtube": 33,
-      "tiktok": 95
+      "youtube": 35,
+      "tiktok": 121
     },
-    "scored": 33,
+    "scored": 37,
     "weights": {
       "theme": {
-        "midnight": 1.27,
-        "ember": 1.1,
-        "paper": 1.0,
-        "forest": 0.81
+        "midnight": 1.21,
+        "ember": 1.05,
+        "paper": 1.44,
+        "forest": 0.78
       },
       "hook": {
-        "question": 1.24,
-        "number": 1.0,
-        "contrast": 1.08
+        "question": 1.18,
+        "number": 1.1,
+        "contrast": 1.01
       },
       "photo": {
-        "on": 0.91,
+        "on": 1.0,
         "off": 1.0,
-        "clip": 1.37
+        "clip": 1.26
       },
       "outro": {
         "comment": 1.0,
@@ -51,19 +75,19 @@
     },
     "samples": {
       "theme": {
-        "ember": 5,
+        "ember": 6,
         "forest": 7,
-        "midnight": 10,
-        "paper": 2
+        "midnight": 12,
+        "paper": 3
       },
       "hook": {
-        "contrast": 12,
+        "contrast": 14,
         "question": 10,
-        "number": 2
+        "number": 4
       },
       "photo": {
-        "clip": 13,
-        "on": 7
+        "clip": 16,
+        "on": 8
       },
       "outro": {}
     },
@@ -73,18 +97,34 @@
       "도입부 첫 장면 문장은 제목과 맞춰 최고가 단지 이름과 거래가로 시작하세요. 그다음에 구 전체의 거래량과 중위가로 넘어가세요."
     ]
   },
+  "nation": {
+    "end_ym": "202609",
+    "trades": 58468,
+    "dongs": 907,
+    "codes_empty": [
+      "28110",
+      "28140",
+      "28260",
+      "29110",
+      "29140",
+      "29155",
+      "29170",
+      "29200",
+      "41190",
+      "41590"
+    ],
+    "failed": 0
+  },
   "shorts": {
     "made": [
-      "seoul-gwanak-2026-09",
-      "seoul-seodaemun-2026-09",
-      "seoul-q-budget-1-202609"
+      "seoul-nowon-2026-11",
+      "seoul-eunpyeong-2026-11"
     ],
     "failed": [],
     "uploaded": [
-      "gqTOB1USOjo",
-      "wcAm85bOlFI",
-      "t1wI8CHgkX8"
+      "eakhDv2RGQM",
+      "v4X0Q-g_0Kc"
     ]
   },
-  "site_posts": 117
+  "site_posts": 121
 }
