@@ -662,7 +662,7 @@
    "comments": 0
   },
   "2026-12-01": {
-   "views": 169,
+   "views": 170,
    "likes": 1,
    "comments": 0
   }
@@ -792,7 +792,7 @@
    "comments": 0
   },
   "2026-12-01": {
-   "views": 122,
+   "views": 124,
    "likes": 0,
    "comments": 0
   }
@@ -809,7 +809,7 @@
    "comments": 0
   },
   "2026-12-01": {
-   "views": 245,
+   "views": 248,
    "likes": 0,
    "comments": 0
   }
@@ -839,6 +839,13 @@
   }
  },
  "seoul-nowon-2026-11": {
+  "2026-12-01": {
+   "views": 81,
+   "likes": 0,
+   "comments": 0
+  }
+ },
+ "seoul-geumcheon-2026-09": {
   "2026-12-01": {
    "views": 0,
    "likes": 0,
