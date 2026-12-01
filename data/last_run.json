@@ -1,6 +1,101 @@
 {
-  "command": "build",
+  "command": "all",
   "demo": false,
   "errors": [],
-  "site_posts": 121
+  "collected_new": 277,
+  "collect_errors": [],
+  "published": [
+    "apt-11545-2e9853aa78",
+    "apt-11620-e7e4296f77",
+    "apt-11230-95db81324c",
+    "apt-11305-7c5e1aad2f",
+    "apt-11230-a278fd81ad",
+    "apt-11350-22fa93b13b",
+    "apt-11260-0dae2a92b8",
+    "apt-11530-0a1014927a"
+  ],
+  "rejected": [],
+  "usage": {
+    "input_tokens": 6,
+    "output_tokens": 4352,
+    "cache_read_input_tokens": 3574,
+    "calls": 3
+  },
+  "learn": {
+    "collected": {
+      "youtube": 37,
+      "tiktok": 160
+    },
+    "scored": 39,
+    "weights": {
+      "theme": {
+        "midnight": 1.22,
+        "ember": 1.0,
+        "paper": 1.21,
+        "forest": 0.75
+      },
+      "hook": {
+        "question": 1.12,
+        "number": 0.99,
+        "contrast": 1.01
+      },
+      "photo": {
+        "on": 0.95,
+        "off": 1.0,
+        "clip": 1.22
+      },
+      "outro": {
+        "comment": 1.0,
+        "loop": 1.0
+      }
+    },
+    "samples": {
+      "theme": {
+        "ember": 6,
+        "forest": 7,
+        "midnight": 12,
+        "paper": 4
+      },
+      "hook": {
+        "contrast": 14,
+        "question": 10,
+        "number": 5
+      },
+      "photo": {
+        "clip": 17,
+        "on": 8
+      },
+      "outro": {
+        "comment": 1
+      }
+    },
+    "lessons": [
+      "제목에 '거래량·중위가·최고가' 같은 항목 나열만 쓰지 말고, 그 달 최고가를 기록한 단지의 실명과 실제 거래가를 함께 넣어 구체적인 사례를 보여 주세요.",
+      "제목에서 '거래는 늘고 중위가는 하락'처럼 추세 결론을 미리 밝히지 마세요. 제목에는 무엇을 확인하는지와 대표 단지만 쓰고, 증감 방향은 영상 본문에서 공개하세요.",
+      "도입부 첫 장면 문장은 제목과 맞춰 최고가 단지 이름과 거래가로 시작하세요. 그다음에 구 전체의 거래량과 중위가로 넘어가세요."
+    ]
+  },
+  "nation": {
+    "end_ym": "202610",
+    "trades": 64185,
+    "dongs": 1021,
+    "codes_empty": [],
+    "failed": 0
+  },
+  "shorts": {
+    "made": [
+      "seoul-songpa-2026-11",
+      "seoul-guro-2026-11",
+      "seoul-3d-202610",
+      "seoul-q-budget-1-202610"
+    ],
+    "failed": [],
+    "uploaded": [
+      "IB5FO6_t_HI",
+      "VXqjWqqsbEY",
+      "qgD966X-6tE",
+      "A-vVF1aSYLo"
+    ]
+  },
+  "site_posts": 129
 }
