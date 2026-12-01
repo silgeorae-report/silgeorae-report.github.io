@@ -2,24 +2,24 @@
   "command": "all",
   "demo": false,
   "errors": [],
-  "collected_new": 277,
+  "collected_new": 0,
   "collect_errors": [],
   "published": [
-    "apt-11545-2e9853aa78",
-    "apt-11620-e7e4296f77",
-    "apt-11230-95db81324c",
-    "apt-11305-7c5e1aad2f",
-    "apt-11230-a278fd81ad",
-    "apt-11350-22fa93b13b",
-    "apt-11260-0dae2a92b8",
-    "apt-11530-0a1014927a"
+    "apt-11710-4b73d8c4ea",
+    "apt-11290-141310b6a2",
+    "apt-11350-2a516dea96",
+    "apt-11350-240d8d8c04",
+    "apt-11320-067c0e6a57",
+    "apt-11260-94ee5197e7",
+    "apt-11710-1d554bc836",
+    "apt-11740-d52a99f26d"
   ],
   "rejected": [],
   "usage": {
-    "input_tokens": 6,
-    "output_tokens": 4352,
+    "input_tokens": 4,
+    "output_tokens": 3563,
     "cache_read_input_tokens": 3574,
-    "calls": 3
+    "calls": 2
   },
   "learn": {
     "collected": {
@@ -84,18 +84,14 @@
   },
   "shorts": {
     "made": [
-      "seoul-songpa-2026-11",
-      "seoul-guro-2026-11",
-      "seoul-3d-202610",
-      "seoul-q-budget-1-202610"
+      "seoul-yangcheon-2026-09",
+      "seoul-geumcheon-2026-09"
     ],
     "failed": [],
     "uploaded": [
-      "IB5FO6_t_HI",
-      "VXqjWqqsbEY",
-      "qgD966X-6tE",
-      "A-vVF1aSYLo"
+      "eS_fX0Z7eSo",
+      "mMh6jzEUrdk"
     ]
   },
-  "site_posts": 129
+  "site_posts": 137
 }
