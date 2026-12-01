@@ -686,6 +686,18 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
     return slug
 
 
+def topic_order(conn) -> list[str]:
+    """한 번도 안 만든 주제 먼저(TOPICS 순서), 그다음 가장 오래전에 만든 주제 순.
+    슬러그에 기간(end_ym)이 들어가 달이 바뀌면 모든 주제가 '안 만든 것'이 되므로,
+    기간과 관계없이 주제별 마지막 제작 시각으로 돌아가며 고른다 (12-02: 1억 특집이 이틀 만에 반복된 문제)."""
+    last: dict[str, str] = {}
+    for slug, at in conn.execute("SELECT slug, created_at FROM videos WHERE slug LIKE 'seoul-q-%'"):
+        for t in TOPICS:
+            if slug.startswith(f"seoul-q-{t.replace('_', '-')}-") and slug[len(f"seoul-q-{t.replace('_', '-')}-"):].isdigit():
+                last[t] = max(last.get(t, ""), at or "")
+    return sorted(TOPICS, key=lambda t: (t in last, last.get(t, ""), TOPICS.index(t)))
+
+
 def produce_due(conn, cfg, out_dir: Path, today: date | None = None) -> str | None:
     """마지막 특집에서 curiosity_every_days 일이 지났으면 아직 안 만든 다음 주제 한 편. 만들 게 없으면 None.
     자료가 부족한 주제(예: 거래가 적은 달의 '1억 이하')는 건너뛰고 다음 주제로 간다."""
@@ -698,7 +710,7 @@ def produce_due(conn, cfg, out_dir: Path, today: date | None = None) -> str | No
         return None
     end = default_end(today)
     made = {r[0] for r in conn.execute("SELECT slug FROM videos WHERE slug LIKE 'seoul-q-%'")}
-    for topic in TOPICS:
+    for topic in topic_order(conn):
         if slug_for(topic, end) in made:
             continue
         if topic in NATION_TOPICS:

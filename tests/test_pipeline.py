@@ -637,6 +637,10 @@ class CuriosityTest(unittest.TestCase):
                          (db.now_iso(), db.now_iso()))
             cfg2 = dict(cfg, shorts=dict(cfg["shorts"], curiosity_every_days=2))
             self.assertIsNone(q.produce_due(conn, cfg2, Path(tmp), today))
+            # 주제 순서: 달이 바뀌어도 이미 만든 주제(budget_1)는 맨 뒤로
+            order = q.topic_order(conn)
+            self.assertEqual(order[-1], "budget_1")
+            self.assertEqual(order[0], "budget_map")
             conn.close()
         self.assertEqual(q.slug_for("budget_1", "202609"), "seoul-q-budget-1-202609")
 
