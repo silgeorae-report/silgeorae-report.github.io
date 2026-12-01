@@ -131,17 +131,17 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
         if not data or len(data["codes_with_data"]) < 60:     # 수집이 크게 빠졌으면 만들지 않는다
             return None
         if topic == "outside_seoul_dong":
-            pool, scope = data["dongs"], "경기·인천·광역시·세종"
+            pool, scope = data["dongs"], "경기·인천·지방 5대 도시·세종"
             question, short = "서울 빼고 아파트값이 가장 비싼 동네 TOP 5", "서울 밖 가장 비싼 동네"
             intro = "서울을 빼면, 아파트값이 가장 비싼 동네는 어디일까요? 5위부터 공개합니다."
             outro = "예상한 동네가 있었나요? 댓글로 알려 주세요."
             tags = ["아파트시세", "경기도아파트", "평당가격", "실거래가", "부동산"]
         else:
             pool, scope = [d for d in data["dongs"] if d["sido"] in METRO], "부산·대구·광주·대전·울산"
-            question, short = "지방 광역시에서 아파트값이 가장 비싼 동네 TOP 5", "광역시 가장 비싼 동네"
-            intro = "부산, 대구, 광주, 대전, 울산. 광역시에서 가장 비싼 동네는 어디일까요? 5위부터 공개합니다."
+            question, short = "지방 5대 도시에서 아파트값이 가장 비싼 동네 TOP 5", "지방 5대 도시 비싼 동네"
+            intro = "부산, 대구, 광주, 대전, 울산. 이 다섯 도시에서 가장 비싼 동네는 어디일까요? 5위부터 공개합니다."
             outro = "여러분 동네는 몇 위쯤일까요? 댓글로 알려 주세요."
-            tags = ["부산아파트", "대구아파트", "광역시아파트", "실거래가", "부동산"]
+            tags = ["부산아파트", "대구아파트", "지방아파트", "실거래가", "부동산"]
         pick = [d for d in pool if d["n"] >= MIN_DONG_TRADES][:5]
         if len(pick) < 5:
             return None

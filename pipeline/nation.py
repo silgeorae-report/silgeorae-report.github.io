@@ -29,7 +29,12 @@ def load(end_ym: str) -> dict | None:
     if not FILE.exists():
         return None
     data = json.loads(FILE.read_text(encoding="utf-8"))
-    return data if data.get("end_ym") == end_ym else None
+    if data.get("end_ym") != end_ym:
+        return None
+    # 코드 목록(regions.NATION)이 바뀌었으면(행정구역 개편 반영) 같은 기간이라도 다시 모은다
+    if set(data.get("codes_with_data", []) + data.get("codes_empty", [])) != {c for c, _, _ in NATION}:
+        return None
+    return data
 
 
 def aggregate(rows_by_code: dict, yms: list[str]) -> dict:

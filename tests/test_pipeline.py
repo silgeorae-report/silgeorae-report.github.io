@@ -701,11 +701,14 @@ class NationTest(unittest.TestCase):
             dongs = [{"sido": s, "name": n, "umd": f"{n}동{i}", "ppp": 9000 - i * 10 - k * 100, "n": 20}
                      for k, (c, s, n) in enumerate(NATION[:80]) for i in range(2)]
             data = {"end_ym": end, "dongs": sorted(dongs, key=lambda d: -d["ppp"]), "trades": 3200,
-                    "codes_with_data": [c for c, _, _ in NATION[:80]], "codes_empty": []}
+                    "codes_with_data": [c for c, _, _ in NATION[:80]], "codes_empty": [c for c, _, _ in NATION[80:]]}
             f = Path(tmp) / "nation_dong.json"
             f.write_text(_json.dumps(data, ensure_ascii=False), encoding="utf-8")
             cfg = load_config()
             with mock.patch.object(nation, "FILE", f):
+                self.assertIsNotNone(nation.load(end))
+                with mock.patch.object(nation, "NATION", NATION[1:]):          # 코드 목록이 바뀌면 다시 모은다
+                    self.assertIsNone(nation.load(end))
                 for t in ("outside_seoul_dong", "metro_dong"):
                     fx = q.facts_for(conn, t, end)
                     self.assertIsNotNone(fx, t)
