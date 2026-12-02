@@ -506,6 +506,24 @@ class MediaFallbackTest(unittest.TestCase):
             out = assets._pixabay("seoul skyline")
         self.assertEqual([c["id"] for c in out], ["2"])
 
+    def test_stock_clip_never_reuses_rejected_clip(self):
+        import os, sqlite3, tempfile
+        from pathlib import Path
+        from unittest import mock
+        from pipeline import assets
+        conn = sqlite3.connect(":memory:")
+        conn.executescript(assets.SCHEMA)
+        conn.execute("INSERT INTO assets VALUES ('clip:a','f','P1','l','a','t','none','2026-12-03')")
+        cands = [{"source": "pixabay", "id": "1", "file_url": "u1", "page_url": "P1", "artist": "x",
+                  "license": "L", "title": "q"}]
+        with mock.patch.dict(os.environ, {"PIXABAY_API_KEY": "x"}), \
+                mock.patch.object(assets, "_pexels", return_value=[]), \
+                mock.patch.object(assets, "_pixabay", return_value=cands), \
+                mock.patch.object(assets.requests, "get") as get:
+            out = assets.stock_clip(conn, "seoul-x", Path(tempfile.gettempdir()))
+        self.assertEqual(out, (None, None, None))
+        get.assert_not_called()
+
     def test_seoul_photo_needs_writer(self):
         import sqlite3, tempfile
         from pathlib import Path

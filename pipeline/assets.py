@@ -317,6 +317,11 @@ def _pixabay(query: str) -> list[dict]:
     return out
 
 
+def rejected_clips(conn) -> set[str]:
+    """검토에서 부적절하다고 표시한(status='none') 배경 영상. 다른 구에서도 다시 쓰지 않는다."""
+    return {r[0] for r in conn.execute("SELECT page_url FROM assets WHERE key LIKE 'clip:%' AND status = 'none'")}
+
+
 def stock_clip(conn, slug: str, out_dir: Path) -> tuple[Path | None, str | None, str | None]:
     """영상 배경 클립 1개 (slug마다 다른 클립, 같은 클립을 너무 자주 쓰지 않음)."""
     conn.executescript(SCHEMA)
@@ -327,7 +332,7 @@ def stock_clip(conn, slug: str, out_dir: Path) -> tuple[Path | None, str | None,
     used = {r[0] for r in conn.execute("SELECT page_url FROM assets WHERE key LIKE 'clip:%'")}
     try:
         q = STOCK_QUERIES[h % len(STOCK_QUERIES)]
-        cands = _pexels(q) + _pixabay(q)
+        cands = [c for c in _pexels(q) + _pixabay(q) if c["page_url"] not in rejected_clips(conn)]
         fresh = [c for c in cands if c["page_url"] not in used] or cands
         if not fresh:
             return None, None, None
