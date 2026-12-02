@@ -36,6 +36,22 @@ def load_posted() -> dict:
     return json.loads(POSTED.read_text(encoding="utf-8")) if POSTED.exists() else {}
 
 
+def _kind(slug: str) -> str:
+    """기간을 뗀 영상 종류. seoul-q-budget-1-202610 → seoul-q-budget-1, seoul-3d-202610 → seoul-3d."""
+    import re
+    return re.sub(r"-\d{4}(-\d{2}|\d{2})$", "", slug)
+
+
+def _priority(row) -> int:
+    """하루 2편뿐인 TikTok에서 특집(호기심·3D 타임랩스)이 매일 4~6편 나오는 지역 리포트에 밀려 영영 안 올라가던 문제(12-03) 해결.
+    특집은 YouTube에서 채널 중앙값보다 높게 나온다(1억 특집 4.6배, 3D 1.7배)."""
+    try:
+        fmt = json.loads(row["variant"] or "{}").get("format")
+    except (ValueError, TypeError):
+        fmt = None
+    return 0 if fmt in ("curiosity", "timelapse3d", "map") else 1
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     posted = load_posted()
@@ -75,13 +91,17 @@ def main():
     conn = sqlite3.connect(ROOT / "data" / "pipeline.db")
     conn.row_factory = sqlite3.Row
     since = (datetime.now(timezone.utc) - timedelta(days=DAYS_BACK)).strftime("%Y-%m-%d")
-    rows = conn.execute("SELECT slug, title, tags FROM videos WHERE created_at >= ? ORDER BY created_at DESC",
+    rows = conn.execute("SELECT slug, title, tags, variant FROM videos WHERE created_at >= ? ORDER BY created_at DESC",
                         (since,)).fetchall()
+    rows = sorted(rows, key=_priority)        # 특집 형식 먼저, 같은 순위 안에서는 최신순 (sorted는 안정 정렬)
+    done_kinds = {_kind(s) for s in posted}
     queue = []
     for r in rows:
         if len(queue) >= MAX_PER_DAY:
             break
         if r["slug"] in posted:
+            continue
+        if _priority(r) == 0 and _kind(r["slug"]) in done_kinds:   # 같은 특집(기간만 다른 것)은 다시 앞세우지 않음
             continue
         url = f"{BASE}/media/{r['slug']}.mp4"
         resp = requests.get(url, timeout=60)

@@ -746,3 +746,18 @@ class NationTest(unittest.TestCase):
         r = lambda apt, d, kind: ("11110", "동", apt, 20.0, 10000, 3, 2026, d, kind)  # noqa: E731
         rows = [r("신축", "2026-07-09", "직거래")] * 6 + [r("신축", "2026-07-10", "직거래"), r("구축", "2026-07-09", "중개거래")]
         self.assertEqual(len(q._drop_bulk(rows)), 2)
+
+
+class TikTokPriorityTest(unittest.TestCase):
+    def test_specials_first_and_no_repeat_kind(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("tiktok_prepare", Path(__file__).resolve().parents[1] / "scripts" / "tiktok_prepare.py")
+        t = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(t)
+        self.assertEqual(t._kind("seoul-q-budget-1-202610"), "seoul-q-budget-1")
+        self.assertEqual(t._kind("seoul-3d-202610"), "seoul-3d")
+        rows = [{"slug": "seoul-mapo-2026-09", "variant": "{}"},
+                {"slug": "seoul-3d-202610", "variant": '{"format": "timelapse3d"}'},
+                {"slug": "seoul-gangnam-2026-09", "variant": None}]
+        self.assertEqual([r["slug"] for r in sorted(rows, key=t._priority)],
+                         ["seoul-3d-202610", "seoul-mapo-2026-09", "seoul-gangnam-2026-09"])
