@@ -2,75 +2,74 @@
   "command": "all",
   "demo": false,
   "errors": [],
-  "collected_new": 230,
+  "collected_new": 197,
   "collect_errors": [],
   "published": [
-    "apt-11500-08dda80071",
-    "apt-11620-c76304deb0",
-    "apt-11290-f295d6e948",
-    "apt-11305-f93184018d",
-    "apt-11500-d85fd98b44",
-    "apt-11620-d1d3d1e985",
-    "apt-11545-e1e43a199a",
-    "apt-11320-0a8dfe2a22"
+    "apt-11380-3460d15db7",
+    "apt-11500-33b66ec066",
+    "apt-11545-f1ad87696a",
+    "apt-11380-42cab31788",
+    "apt-11410-49b263547b",
+    "apt-11560-629ec2e02d",
+    "apt-11350-c22d310f98",
+    "apt-11545-79e53f9701"
   ],
   "rejected": [],
   "usage": {
-    "input_tokens": 4,
-    "output_tokens": 4065,
-    "cache_read_input_tokens": 1987,
-    "calls": 2
+    "input_tokens": 8,
+    "output_tokens": 3782,
+    "cache_read_input_tokens": 2280,
+    "calls": 4
   },
   "learn": {
     "collected": {
-      "youtube": 40,
-      "tiktok": 186
+      "youtube": 42,
+      "tiktok": 193
     },
-    "scored": 42,
+    "scored": 44,
     "weights": {
       "theme": {
-        "midnight": 1.15,
-        "ember": 1.07,
-        "paper": 1.3,
-        "forest": 0.71
+        "midnight": 1.21,
+        "ember": 0.95,
+        "paper": 1.32,
+        "forest": 0.7
       },
       "hook": {
-        "question": 1.0,
-        "number": 1.22,
-        "contrast": 1.01
+        "question": 1.06,
+        "number": 1.0,
+        "contrast": 1.02
       },
       "photo": {
-        "on": 0.99,
+        "on": 1.0,
         "off": 1.0,
-        "clip": 1.19
+        "clip": 1.14
       },
       "outro": {
-        "comment": 1.13,
+        "comment": 1.11,
         "loop": 1.0
       }
     },
     "samples": {
       "theme": {
         "ember": 7,
-        "forest": 7,
+        "forest": 8,
         "midnight": 14,
         "paper": 4
       },
       "hook": {
         "contrast": 15,
         "question": 11,
-        "number": 6
+        "number": 7
       },
       "photo": {
-        "clip": 19,
+        "clip": 20,
         "on": 9
       },
       "outro": {
-        "comment": 3,
-        "loop": 1
+        "loop": 1,
+        "comment": 4
       }
     },
-    "lessons_updated": true,
     "lessons": [
       "제목 앞부분에 실제 단지명과 그 단지의 실거래가를 함께 넣으세요. 상위 영상은 모두 '구 이름 + 단지명 + 거래가'로 된 구체적인 거래 하나를 내세웠고, 하위 영상에는 단지명이 하나도 없었습니다.",
       "'거래량·중위가·최고가'처럼 다루는 지표만 늘어놓는 제목은 쓰지 마세요. 영상에 무엇이 나오는지만 알려 주는 목차형 제목은 하위권에 몰려 있었습니다.",
@@ -88,14 +87,16 @@
   },
   "shorts": {
     "made": [
-      "seoul-mapo-2026-09",
-      "seoul-dongjak-2026-09"
+      "seoul-gangbuk-2026-09",
+      "seoul-seongdong-2026-09",
+      "seoul-q-budget-map-202610"
     ],
     "failed": [],
     "uploaded": [
-      "kWbcK24KJYo",
-      "mj0FloeNdmc"
+      "8yT_gxRtvO4",
+      "9lzU_mltfDM",
+      "x4SE0re3gMg"
     ]
   },
-  "site_posts": 145
+  "site_posts": 153
 }
