@@ -167,7 +167,7 @@ def complex_page(conn, sgg_cd: str, gu_name: str, key: str, as_of: str) -> dict 
         "region": gu_name,
         "apt": latest["apt_name"],
         "umd": latest["umd"],
-        "build_year": f"{latest['build_year']}년" if latest["build_year"] else "정보 없음",
+        "build_year": _build_year(rows),
         "as_of": as_of,
         "trade_count": f"{len(rows):,}건",
         "period_start": rows[0]["deal_date"],
@@ -207,3 +207,12 @@ def complex_page(conn, sgg_cd: str, gu_name: str, key: str, as_of: str) -> dict 
     points = [(r["deal_date"], r["price"], round(r["area"])) for r in rows]
     return {"facts": facts, "tables": {"areas": area_table, "recent": recent},
             "points": points, "trade_count": len(rows)}
+
+
+def _build_year(rows) -> str:
+    """단지 거래에서 가장 많이 나온 건축연도 (동마다 연도가 다른 단지에서 마지막 거래 하나로 정하지 않음)."""
+    years = Counter(r["build_year"] for r in rows if r["build_year"])
+    if not years:
+        return "정보 없음"
+    year = min(years.items(), key=lambda kv: (-kv[1], kv[0]))[0]
+    return f"{year}년"

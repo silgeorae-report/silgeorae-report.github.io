@@ -761,3 +761,11 @@ class TikTokPriorityTest(unittest.TestCase):
                 {"slug": "seoul-gangnam-2026-09", "variant": None}]
         self.assertEqual([r["slug"] for r in sorted(rows, key=t._priority)],
                          ["seoul-3d-202610", "seoul-mapo-2026-09", "seoul-gangnam-2026-09"])
+
+
+class BuildYearTest(unittest.TestCase):
+    def test_mode_not_latest(self):
+        from pipeline.analyze import _build_year
+        rows = [{"build_year": 2023}] * 3 + [{"build_year": 2025}] * 2 + [{"build_year": None}]
+        self.assertEqual(_build_year(rows), "2023년")
+        self.assertEqual(_build_year([{"build_year": None}]), "정보 없음")
