@@ -98,6 +98,15 @@ def counting(value: str, p: float) -> str:
 
 # ---------------------------------------------------------------- 그리기 도구
 
+def _big_line(text: str, fill) -> Image.Image:
+    """한 줄에 들어가도록 글자 크기를 줄인 큰 강조 글씨 (금액이 두 줄로 끊기지 않게)."""
+    probe = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+    size = 170
+    while size > 90 and probe.textlength(text, font=font(size)) > W - 140:
+        size -= 6
+    return _sprite(text, font(size), fill)
+
+
 def _sprite(text: str, f, fill, width: int = W - 140) -> Image.Image:
     """가운데 정렬 글 묶음을 투명 이미지로."""
     probe = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
@@ -197,9 +206,13 @@ class Scene:
         k = self.kind
         if k == "hook" or (k == "outro" and self.outro == "loop"):
             # loop 마무리는 첫 장면과 같은 화면으로 끝나 반복 재생 때 끊김 없이 이어진다
-            _put(fr, _cached(self, "r", lambda: _sprite(facts["region"], font(170), th["accent"])), y + 60, t, 0.0)
-            _put(fr, _cached(self, "m", lambda: _sprite(f"{facts['month']} 아파트 실거래", font(70), th["text"])),
-                 y + 300, t, 0.25)
+            # 12-04 처음 보는 사람 검사('중위가만 던져 놀랄 점이 없다'): 가장 큰 글씨는 실제 최고 계약가,
+            # 아랫줄에 기준(구 중위가). 구 이름은 위쪽 '구 · 월' 줄에 이미 있다
+            big = facts.get("top_price") if facts.get("median_price") else None
+            _put(fr, _cached(self, "r", lambda: _big_line(big or facts["region"], th["accent"])), y + 60, t, 0.0)
+            sub = (f"{facts['region']} 보통 {facts['median_price']}" if big
+                   else f"{facts['month']} 아파트 실거래")
+            _put(fr, _cached(self, "m", lambda: _sprite(sub, font(64), th["text"])), y + 300, t, 0.25)
             w = int((W - 360) * ease((t - 0.3) / 0.8))
             d.rounded_rectangle((180, y + 420, 180 + max(w, 8), y + 432), radius=6, fill=th["accent"])
         elif k == "volume":
