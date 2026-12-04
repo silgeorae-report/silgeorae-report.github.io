@@ -1,6 +1,100 @@
 {
-  "command": "build",
+  "command": "all",
   "demo": false,
   "errors": [],
-  "site_posts": 153
+  "collected_new": 140,
+  "collect_errors": [],
+  "published": [
+    "apt-11260-886591f7dd",
+    "apt-11380-f4fb5900d7",
+    "apt-11380-81879871ab",
+    "apt-11350-b83f07887f",
+    "apt-11470-5062a55403",
+    "apt-11500-4c6fbc7a44",
+    "apt-11290-70e8148e74",
+    "apt-11230-4a086fe499"
+  ],
+  "rejected": [],
+  "usage": {
+    "input_tokens": 4,
+    "output_tokens": 3188,
+    "cache_read_input_tokens": 2461,
+    "calls": 2
+  },
+  "learn": {
+    "collected": {
+      "youtube": 47,
+      "tiktok": 230
+    },
+    "scored": 48,
+    "weights": {
+      "theme": {
+        "midnight": 1.18,
+        "ember": 1.0,
+        "paper": 1.43,
+        "forest": 0.68
+      },
+      "hook": {
+        "question": 1.05,
+        "number": 1.13,
+        "contrast": 1.01
+      },
+      "photo": {
+        "on": 0.99,
+        "off": 1.0,
+        "clip": 1.17
+      },
+      "outro": {
+        "comment": 1.14,
+        "loop": 1.46
+      }
+    },
+    "samples": {
+      "theme": {
+        "ember": 8,
+        "forest": 8,
+        "midnight": 14,
+        "paper": 6
+      },
+      "hook": {
+        "contrast": 15,
+        "question": 12,
+        "number": 9
+      },
+      "photo": {
+        "clip": 23,
+        "on": 9
+      },
+      "outro": {
+        "comment": 5,
+        "loop": 3
+      }
+    },
+    "lessons": [
+      "제목 앞부분에 실제 단지명과 그 단지의 실거래가를 함께 넣으세요. 상위 영상은 모두 '구 이름 + 단지명 + 거래가'로 된 구체적인 거래 하나를 내세웠고, 하위 영상에는 단지명이 하나도 없었습니다.",
+      "'거래량·중위가·최고가'처럼 다루는 지표만 늘어놓는 제목은 쓰지 마세요. 영상에 무엇이 나오는지만 알려 주는 목차형 제목은 하위권에 몰려 있었습니다.",
+      "구 전체 추세를 요약한 문장('거래는 줄고 중위가는 올랐다' 같은 것)을 제목의 핵심으로 삼지 마세요. 추세 요약은 본문 뒤쪽 장면에서 보조 정보로 다루고, 제목과 첫 장면은 특정 단지의 거래 사실로 시작하세요.",
+      "도입부 첫 문장에서 제목에 쓴 단지명과 거래가를 바로 다시 말해 제목과 첫 장면이 이어지게 하세요. 구 소개나 기간 설명 같은 배경은 그다음에 넣으세요.",
+      "거래가는 이미 성사된 거래 사실로만 쓰세요('~원에 거래', '~원 계약'). 상위 제목들도 오를지 내릴지에 대한 평가나 매수를 권하는 표현 없이 사실만 적었습니다."
+    ]
+  },
+  "nation": {
+    "end_ym": "202610",
+    "trades": 64185,
+    "dongs": 1021,
+    "codes_empty": [],
+    "failed": 0
+  },
+  "shorts": {
+    "made": [
+      "seoul-gwangjin-2026-09",
+      "seoul-yongsan-2026-09"
+    ],
+    "failed": [],
+    "uploaded": [
+      "A1eAq5BQsx4",
+      "bb6E8F5Rt_E"
+    ]
+  },
+  "site_posts": 161
 }
