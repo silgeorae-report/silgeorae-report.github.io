@@ -392,7 +392,12 @@ class CardScene:
         d.rounded_rectangle(((W - tw) / 2, 150, (W + tw) / 2, 215), radius=32, fill=th["chip"])
         d.text(((W - d.textlength(site_title, font=font(40))) / 2, 158), site_title, font=font(40), fill="#ffffff")
         per = f"{f.get('scope', '서울')} 아파트 실거래 · {f['period']}"
-        d.text(((W - d.textlength(per, font=font(40, False))) / 2, 240), per, font=font(40, False), fill=th["muted"])
+        # 서울 밖 주제는 범위 설명이 길어 화면 가장자리에 닿음(12-06) → 좌우 여백 80px 안에 들도록 글자를 줄임
+        ps = 40
+        while ps > 28 and d.textlength(per, font=font(ps, False)) > W - 160:
+            ps -= 2
+        d.text(((W - d.textlength(per, font=font(ps, False))) / 2, 240 + (40 - ps) / 2), per,
+               font=font(ps, False), fill=th["muted"])
         n = len(f["items"])
         self.hook = stage < 0
         self.q_big = _sprite(f["question"], font(104), th["text"], W - 160)
