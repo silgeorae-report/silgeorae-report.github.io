@@ -72,15 +72,15 @@ def collect_youtube(conn) -> int:
                       retention=m["avg_view_pct"], shares=m["shares"])
                 got[vid] = None
             conn.commit()
-            if got:
-                return len(got)
     except Exception:
         got = {}
+    done = set(got)   # 분석 API는 2~3일 늦게 잡혀 새 영상이 빠짐(12-06: 58편 중 50편) → 빠진 영상만 아래 통계로 채움
+    got = {}
     try:  # 1) 공식 API (토큰 권한이 통계 조회를 허용할 때)
         from . import youtube
         if youtube.configured():
             tok = youtube.access_token()
-            ids = list(by_id)
+            ids = [v for v in by_id if v not in done]
             for i in range(0, len(ids), 50):
                 r = requests.get("https://www.googleapis.com/youtube/v3/videos", timeout=30,
                                  params={"part": "statistics", "id": ",".join(ids[i:i + 50])},
@@ -93,7 +93,7 @@ def collect_youtube(conn) -> int:
     except Exception:
         pass
     for vid in by_id:  # 2) 공개 페이지 (조회수만)
-        if vid in got:
+        if vid in got or vid in done:
             continue
         try:
             r = requests.get(f"https://www.youtube.com/watch?v={vid}", timeout=30,
@@ -106,7 +106,7 @@ def collect_youtube(conn) -> int:
     for vid, (v, l, c) in got.items():
         _save(conn, by_id[vid], "youtube", v, l, c)
     conn.commit()
-    return len(got)
+    return len(got) + len(done)
 
 
 def collect_instagram(conn) -> int:

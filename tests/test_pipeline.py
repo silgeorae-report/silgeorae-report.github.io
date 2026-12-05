@@ -491,6 +491,25 @@ class MediaFallbackTest(unittest.TestCase):
         with mock.patch.object(metrics.requests, "get", return_value=mock.Mock(status_code=400)):
             self.assertEqual(metrics._ig_insights("1", "t"), (None, None))
 
+    def test_youtube_metrics_fill_videos_missing_from_analytics(self):
+        import sqlite3
+        from unittest import mock
+        from pipeline import metrics, youtube
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        conn.execute("CREATE TABLE videos (slug TEXT, youtube_id TEXT)")
+        conn.executemany("INSERT INTO videos VALUES (?, ?)", [("old", "A"), ("new", "B")])
+        stats = mock.Mock(status_code=200)
+        stats.json.return_value = {"items": [{"id": "B", "statistics": {"viewCount": "7"}}]}
+        with mock.patch.object(youtube, "configured", return_value=True), \
+             mock.patch.object(youtube, "analytics", return_value={"A": {"views": 100, "likes": 1, "avg_view_pct": 50.0, "shares": 0}}), \
+             mock.patch.object(youtube, "access_token", return_value="t"), \
+             mock.patch.object(metrics.requests, "get", return_value=stats) as get:
+            self.assertEqual(metrics.collect_youtube(conn), 2)
+        self.assertEqual(get.call_args.kwargs["params"]["id"], "B")
+        got = {r["slug"]: (r["views"], r["retention"]) for r in conn.execute("SELECT * FROM metrics")}
+        self.assertEqual(got, {"old": (100, 50.0), "new": (7, None)})
+
     def test_pixabay_clip_requires_korea_tags(self):
         import os
         from unittest import mock
