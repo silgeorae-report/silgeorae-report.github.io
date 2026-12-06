@@ -688,7 +688,8 @@ class CuriosityTest(unittest.TestCase):
             # 주제 순서: 달이 바뀌어도 이미 만든 주제(budget_1)는 맨 뒤로
             order = q.topic_order(conn)
             self.assertEqual(order[-1], "budget_1")
-            self.assertEqual(order[0], "budget_map")
+            self.assertEqual(order[0], "price_quiz")       # 가격 퀴즈가 다음 차례 (12-07 추가)
+            self.assertEqual(order[1], "budget_map")
             conn.close()
         self.assertEqual(q.slug_for("budget_1", "202609"), "seoul-q-budget-1-202609")
 
@@ -718,6 +719,34 @@ class BudgetMapTest(unittest.TestCase):
             sc = q.scene_for(f, st, f["intro"], 3.0, "ember", "리포트")
             self.assertIsInstance(sc, q.MapScene)
             self.assertEqual(sc.frame(0.5, .5).size, (1080, 1920))
+        conn.close()
+
+
+class PriceQuizTest(unittest.TestCase):
+    def test_quiz_facts_check_and_countdown(self):
+        from pipeline import curiosity as q
+        from pipeline.regions import SEOUL
+        codes = list(SEOUL)
+        rows = make_trades(codes, today=date(2026, 11, 30))
+        for r in rows:              # 구마다 가격 수준을 벌려 싼·중간·비싼 단지가 갈리게 한다
+            r["price"] = int(r["price"] / 127000 * (60000 + codes.index(r["sgg_cd"]) * 10000))
+        conn = db.connect(":memory:")
+        db.upsert_trades(conn, rows)
+        f = q.facts_for(conn, "price_quiz", "202609")
+        self.assertIsNotNone(f)
+        qs = [it for it in f["items"] if it.get("quiz")]
+        ans = [it for it in f["items"] if it.get("answer")]
+        self.assertEqual((len(qs), len(ans)), (3, 3))
+        self.assertTrue(all(it["value"] == "?" and it["pause"] == q.QUIZ_PAUSE for it in qs))
+        self.assertTrue(all(it["value"] not in qs[k]["say"] for k, it in enumerate(ans)))   # 문제에서 답을 말하지 않음
+        self.assertEqual(len({it["place"].split()[0] for it in ans}), 3)                   # 서로 다른 구
+        cfg = load_config()
+        self.assertEqual(q.check(f, q.script(f, "https://example.com/"), cfg["quality"]["banned_phrases"]), [])
+        sc = q.scene_for(f, 0, qs[0]["say"], 8.0, "midnight", "리포트")
+        self.assertIsInstance(sc, q.QuizScene)
+        self.assertNotEqual(sc.frame(4.0, .5).tobytes(), sc.frame(6.5, .5).tobytes())   # 카운트다운이 움직임
+        for st in (-1, 1, len(f["items"])):
+            self.assertEqual(q.scene_for(f, st, "자막", 3.0, "ember", "리포트").frame(2.0, .5).size, (1080, 1920))
         conn.close()
 
 

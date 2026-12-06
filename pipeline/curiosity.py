@@ -33,9 +33,11 @@ MIN_DONG_TRADES = 15          # 동 평당 중위가: 3개월 거래가 이보�
 MIN_GU_TRADES = 10
 BAND = (80.0, 86.0)           # 국민평형: 전용 84㎡ 안팎 (㎡)
 # 만들 순서. 같은 끝 달 안에서 한 바퀴 돌면 다음 끝 달(다음 달)에 다시 처음부터.
-TOPICS = ["budget_1", "budget_map", "outside_seoul_dong", "priciest_dong", "most_traded", "metro_dong", "pyeong84",
+TOPICS = ["price_quiz", "budget_1", "budget_map", "outside_seoul_dong", "priciest_dong", "most_traded", "metro_dong", "pyeong84",
           "old_vs_new", "top_deals", "budget_5", "cheapest_dong", "budget_3"]
 BUDGET_TIERS = (7, 10, 15, 20)  # 예산 지도(budget_map) 구간, 억 원. 국민평형 구별 중간값이 이 값 이하인 구를 차례로 색칠
+QUIZ_MIN_TRADES = 10          # 가격 퀴즈 후보: 3개월 거래가 이만큼 넘는 단지
+QUIZ_PAUSE = 3.0              # 가격 퀴즈 문제 장면 끝의 카운트다운(초, 내레이션 없음)
 NATION_TOPICS = {"outside_seoul_dong", "metro_dong"}   # data/nation_dong.json (pipeline/nation.py) 이 필요한 주제
 NUM = re.compile(r"\d+(?:[.,]\d+)*")
 
@@ -309,6 +311,56 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
                   f"(거래 {MIN_GU_TRADES}건 이상인 구). 가장 낮은 곳은 {lo} {won(med[lo])}, "
                   f"가장 높은 곳은 {top} {won(med[top])}입니다. 중간값 기준이라 같은 구 안에서도 단지마다 가격 차이가 큽니다. "
                   "지도 경계 © OpenStreetMap contributors (ODbL)."))
+
+    if topic == "price_quiz":
+        # 가격 퀴즈 (RESEARCH 대기열 15): 거래가 많은 단지 3곳의 실제 계약 1건씩. 단지 정보를 먼저 보여 주고
+        # 3초 카운트다운 뒤 가격 공개. 계약 1건은 그 단지 주력 면적 거래 가격 중간값에 가장 가까운 것(특이 거래 회피).
+        cnt = Counter((r[0], r[1], r[2]) for r in rows if r[2] and "(" not in r[2])
+        cands = []
+        for (g, u, apt), n in cnt.most_common(60):
+            if n < QUIZ_MIN_TRADES:
+                break
+            tr = [r for r in rows if (r[0], r[1], r[2]) == (g, u, apt) and r[5] and r[5] > 0 and r[6]]
+            if not tr:
+                continue
+            main = Counter(round(r[3]) for r in tr).most_common(1)[0][0]
+            same = [r for r in tr if abs(r[3] - main) <= 1]
+            if len(same) < 5:
+                continue
+            med = statistics.median(r[4] for r in same)
+            rep = min(same, key=lambda r: (abs(r[4] - med), r[7]))
+            cands.append(rep)
+        if len(cands) < 6:
+            return None
+        cands.sort(key=lambda r: r[4])
+        picks, used = [], set()
+        for idx in (0, len(cands) // 2, len(cands) - 1):          # 싼 곳 → 중간 → 비싼 곳, 구는 겹치지 않게
+            order = sorted(range(len(cands)), key=lambda j: abs(j - idx))
+            r = next((cands[j] for j in order if cands[j][0] not in used and cands[j] not in picks), None)
+            if r is None:
+                return None
+            picks.append(r)
+            used.add(r[0])
+        items = []
+        for k, r in enumerate(picks, 1):
+            gu, ym = _gu(r[0]), r[7][:7].split("-")
+            items.append({"rank": f"문제 {k}", "label": r[2], "value": "?", "quiz": True, "pause": QUIZ_PAUSE,
+                          "place": f"{gu} {r[1]}", "facts": [_sqm(r[3]), f"{r[5]}층 · {r[6]}년 준공"],
+                          "sub": f"{gu} {r[1]} · {_sqm(r[3])} · {r[5]}층 · {r[6]}년 준공",
+                          "say": f"문제 {k}. {gu} {r[2]}, {r[3]:.0f}㎡ {r[5]}층, {r[6]}년 준공."})
+            items.append({"rank": "정답", "label": r[2], "value": won(r[4]), "answer": True,
+                          "place": f"{gu} {r[1]}", "facts": items[-1]["facts"],
+                          "sub": f"{int(ym[0])}년 {int(ym[1])}월 계약",
+                          "say": f"정답, {won(r[4])}."})
+        return dict(
+            period=period, quiz=True, question="이 아파트, 얼마에 팔렸을까?", short="실거래가 퀴즈",
+            intro="서울 아파트 실거래가 퀴즈! 3초 안에 가격을 맞혀 보세요.",
+            items=items, outro="몇 문제 맞히셨나요? 댓글로 알려 주세요.",
+            title="이 아파트, 얼마에 팔렸을까? 서울 실거래가 퀴즈 3문제",
+            tags=["실거래가퀴즈", "서울아파트", "아파트가격", "실거래가", "부동산"],
+            desc=(f"{period} 서울 아파트 매매 실거래 가운데 거래가 많은 단지 3곳의 실제 계약 1건씩을 문제로 냈습니다"
+                  "(단지에서 가장 많이 거래된 면적의 가격 중간값에 가장 가까운 거래). 정답: "
+                  + ", ".join(f"{_gu(r[0])} {r[2]} {won(r[4])}" for r in picks) + "."))
 
     if topic == "pyeong84":
         # 처음엔 '10억이면 어디서 몇 평?'(9~11억 거래의 면적 중간값)이었으나 구마다 거의 모두 84㎡로 같게 나와 바꿈 (11-30)
@@ -636,8 +688,99 @@ class MapScene(CardScene):
         return fr.convert("RGB")
 
 
+class QuizScene(CardScene):
+    """가격 퀴즈: 문제 장면은 단지 정보 + 가려진 가격(?) + 끝 3초 카운트다운(줄어드는 막대와 큰 숫자),
+    정답 장면은 같은 카드에서 가격이 튀어나오듯 공개. 마무리는 정답 3개를 모아 보여 준다."""
+
+    BOX = (120, 1130, W - 120, 1390)      # 가격 칸
+
+    def __init__(self, f: dict, stage: int, narration: str, seconds: float, theme: str, site_title: str):
+        super().__init__(f, stage, narration, seconds, theme, site_title)
+        th, items, n = self.th, f["items"], len(f["items"])
+        answers = [it for it in items if it.get("answer")]
+        # 마무리: 정답 카드 3장(단지명 + 가격 + 위치)
+        self.cards = [self._card(dict(it, rank=f"{k}", sub=it["place"]), k == len(answers))
+                      for k, it in enumerate(answers, 1)]
+        self.it = items[stage] if 0 <= stage < n else None
+        self.pause = (self.it or {}).get("pause", 0.0)
+        if self.pause:          # 자막은 말하는 동안에만 나눠 보이고, 카운트다운 동안은 마지막 구절 유지
+            talk = max(0.3, seconds - self.pause - 0.35)
+            tot = sum(len(c) for c in self.caps) or 1
+            acc, self.cap_at = 0, []
+            for c in self.caps:
+                self.cap_at.append(talk * acc / tot)
+                acc += len(c)
+        if self.it:
+            it = self.it
+            num = sum(1 for x in items[:stage + 1] if x.get("quiz"))
+            self.chip = _sprite(f"문제 {num} / {len(answers)}", font(46), th["accent"])
+            self.name = _sprite(it["label"], font(84), th["text"], W - 200)
+            self.place = _sprite(it["place"], font(54, False), th["muted"])
+            self.facts = [_sprite(x, font(54), th["text"]) for x in it["facts"]]
+            self.qmark = _sprite("?", font(150), th["muted"])
+            self.price = _sprite(it["value"], font(108), th["accent"], W - 300)
+            self.when = _sprite(it["sub"], font(40, False), th["muted"]) if it.get("answer") else None
+            self.digits = {k: _sprite(str(k), font(150), th["accent"]) for k in (1, 2, 3)}
+
+    def frame(self, t: float, progress: float) -> Image.Image:
+        if self.it is None:          # 훅·마무리는 카드 장면 그대로
+            return super().frame(t, progress)
+        th, it = self.th, self.it
+        fr = self.bg.copy()
+        fr.paste(self.q_small, (0, 330), self.q_small)
+        d = ImageDraw.Draw(fr)
+        d.rounded_rectangle((60, 450, W - 60, 1500), radius=34, outline=th["grid"], width=2)
+        first = it.get("quiz")       # 문제 장면만 정보가 차례로 등장, 정답 장면은 이미 떠 있는 상태
+        anim = (lambda sp, y, delay: _put(fr, sp, y, t, delay)) if first else (lambda sp, y, delay: fr.paste(sp, (0, y), sp))
+        anim(self.chip, 485, 0.0)
+        anim(self.name, 570, 0.1)
+        y = 570 + self.name.height + 20
+        anim(self.place, y, 0.25)
+        y += self.place.height + 30
+        for k, sp in enumerate(self.facts):
+            anim(sp, y, 0.45 + 0.2 * k)
+            y += sp.height + 14
+        x0, y0, x1, y1 = self.BOX
+        d.rounded_rectangle(self.BOX, radius=28, outline=th["accent"], width=5)
+        cy = (y0 + y1) // 2
+        if first:
+            cd0 = self.seconds - self.pause
+            left = self.seconds - t
+            if t < cd0:
+                fr.paste(self.qmark, (0, cy - self.qmark.height // 2), self.qmark)
+                frac = 1.0
+            else:
+                k = max(1, min(3, int(left) + 1))
+                sp = self.digits[k]
+                fr.paste(sp, (0, cy - sp.height // 2), sp)
+                frac = max(0.0, left / self.pause)
+            # 줄어드는 타이머 막대 (가격 칸 아래)
+            d.rounded_rectangle((x0, y1 + 24, x1, y1 + 50), radius=13, outline=th["grid"], width=2)
+            if frac > 0:
+                d.rounded_rectangle((x0, y1 + 24, x0 + max(26, int((x1 - x0) * frac)), y1 + 50), radius=13,
+                                    fill=th["accent"])
+        else:
+            p = ease(t / 0.35)
+            sp = self.price
+            if p < 1:          # 작게 시작해 커지며 공개
+                s = 0.6 + 0.4 * p
+                sp = sp.resize((max(1, int(sp.width * s)), max(1, int(sp.height * s))), Image.LANCZOS)
+                mask = sp.getchannel("A").point(lambda a: int(a * p))
+                fr.paste(sp, ((W - sp.width) // 2, cy - sp.height // 2), mask)
+            else:
+                fr.paste(sp, (0, cy - sp.height // 2), sp)
+            if self.when is not None:
+                _put(fr, self.when, y1 + 20, t, 0.3)
+        if not (first and t >= self.seconds - self.pause):     # 카운트다운 동안은 자막을 치워 타이머에 집중
+            idx = max(i for i, at in enumerate(self.cap_at) if at <= t)
+            cap = self.cap_sprites[idx]
+            _put(fr, cap, 1660 - cap.height // 2, t, self.cap_at[idx], 0.18, 18)
+        ImageDraw.Draw(fr).rectangle((0, 0, int(W * progress), 10), fill=th["accent"])
+        return fr
+
+
 def scene_for(f: dict, *a):
-    return (MapScene if f.get("map") else CardScene)(f, *a)
+    return (MapScene if f.get("map") else QuizScene if f.get("quiz") else CardScene)(f, *a)
 
 
 def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
@@ -665,6 +808,8 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
             # 기호를 읽기 쉬운 말로 (자막은 그대로): '7~9월' → '7월부터 9월', '㎡' → '제곱미터'
             spoken = re.sub(r"(\d+)~(\d+)(년|월)", r"\1\3부터 \2\3", text).replace("㎡", "제곱미터")
             secs = tts.speak(spoken, audio, s["tts_provider"], s["voice"]) + 0.35
+            if 1 <= i <= len(f["items"]):        # 가격 퀴즈 문제 장면: 말이 끝난 뒤 카운트다운 (소리 없음)
+                secs += f["items"][i - 1].get("pause", 0.0)
             parts.append((text, audio, secs))
             total += secs
         if total > s["max_seconds"]:
@@ -726,7 +871,10 @@ def produce_due(conn, cfg, out_dir: Path, today: date | None = None, fill_gap: b
             nation.ensure(cfg, end, _period(end)[0], log=print)
         if not facts_for(conn, topic, end):
             continue
-        return produce(conn, cfg, topic, end, out_dir)
+        try:
+            return produce(conn, cfg, topic, end, out_dir)
+        except ValueError as e:      # 길이 초과·숫자 검사 실패: 이 주제는 건너뛰고 다음 주제 (12-07 가격 퀴즈 추가 때)
+            print(f"[curiosity] {topic} 건너뜀: {e}")
     return None
 
 
