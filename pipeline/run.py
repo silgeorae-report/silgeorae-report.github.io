@@ -178,7 +178,7 @@ def do_shorts(conn, cfg, summary, fake=False, tts_override=None):
             summary["nation"] = {"error": f"{type(e).__name__}: {e}"[:300]}
             log(f"  서울 밖 수집 실패: {e}")
         try:
-            slug = curiosity.produce_due(conn, cfg, shorts.VIDEO_DIR)
+            slug = curiosity.produce_due(conn, cfg, shorts.VIDEO_DIR, fill_gap=not posts)
             if slug:
                 made.append(slug)
                 log(f"  호기심 특집 완성 {slug}")

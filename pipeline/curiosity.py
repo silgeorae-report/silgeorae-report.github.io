@@ -703,15 +703,18 @@ def topic_order(conn) -> list[str]:
     return sorted(TOPICS, key=lambda t: (t in last, last.get(t, ""), TOPICS.index(t)))
 
 
-def produce_due(conn, cfg, out_dir: Path, today: date | None = None) -> str | None:
+def produce_due(conn, cfg, out_dir: Path, today: date | None = None, fill_gap: bool = False) -> str | None:
     """마지막 특집에서 curiosity_every_days 일이 지났으면 아직 안 만든 다음 주제 한 편. 만들 게 없으면 None.
-    자료가 부족한 주제(예: 거래가 적은 달의 '1억 이하')는 건너뛰고 다음 주제로 간다."""
+    자료가 부족한 주제(예: 거래가 적은 달의 '1억 이하')는 건너뛰고 다음 주제로 간다.
+    fill_gap=True(그날 만들 구 리포트 숏폼이 없는 날)면 간격과 관계없이 하루 한 편까지 만든다 —
+    12-07: 9·10월분 구 리포트 영상이 다 나가고 11월분은 15일부터라 숏폼 0편인 날이 생김."""
     every = int(cfg["shorts"].get("curiosity_every_days", 0) or 0)
     if every <= 0:
         return None
     last = conn.execute("SELECT MAX(created_at) FROM videos WHERE slug LIKE 'seoul-q-%'").fetchone()[0]
+    gap = 1 if fill_gap else every
     # 매일 실행 시각이 몇 분씩 흔들리므로 2시간 여유를 둔다
-    if last and datetime.fromisoformat(last) > datetime.now(timezone.utc) - timedelta(days=every) + timedelta(hours=2):
+    if last and datetime.fromisoformat(last) > datetime.now(timezone.utc) - timedelta(days=gap) + timedelta(hours=2):
         return None
     end = default_end(today)
     made = {r[0] for r in conn.execute("SELECT slug FROM videos WHERE slug LIKE 'seoul-q-%'")}

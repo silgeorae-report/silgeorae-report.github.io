@@ -1,7 +1,7 @@
 import json
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from pipeline import collect, db, generate, qa, site
@@ -674,6 +674,17 @@ class CuriosityTest(unittest.TestCase):
                          (db.now_iso(), db.now_iso()))
             cfg2 = dict(cfg, shorts=dict(cfg["shorts"], curiosity_every_days=2))
             self.assertIsNone(q.produce_due(conn, cfg2, Path(tmp), today))
+            # 구 리포트가 없는 날(fill_gap)도 하루 한 편까지만
+            self.assertIsNone(q.produce_due(conn, cfg2, Path(tmp), today, fill_gap=True))
+            # 하루가 지났으면 간격(2일) 전이어도 fill_gap 이면 만든다
+            day_ago = (datetime.now(timezone.utc) - timedelta(hours=25)).isoformat(timespec="seconds")
+            conn.execute("UPDATE videos SET created_at=? WHERE slug='seoul-q-budget-1-202609'", (day_ago,))
+            orig, q.produce = q.produce, lambda *a, **k: "made"
+            try:
+                self.assertIsNone(q.produce_due(conn, cfg2, Path(tmp), today))
+                self.assertEqual(q.produce_due(conn, cfg2, Path(tmp), today, fill_gap=True), "made")
+            finally:
+                q.produce = orig
             # 주제 순서: 달이 바뀌어도 이미 만든 주제(budget_1)는 맨 뒤로
             order = q.topic_order(conn)
             self.assertEqual(order[-1], "budget_1")
