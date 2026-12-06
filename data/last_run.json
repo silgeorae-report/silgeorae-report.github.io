@@ -2,72 +2,72 @@
   "command": "all",
   "demo": false,
   "errors": [],
-  "collected_new": 128,
+  "collected_new": 6,
   "collect_errors": [],
   "published": [
-    "apt-11320-7d906647a7",
-    "apt-11290-5d6702b932",
-    "apt-11320-5de42a4592",
-    "apt-11530-79c1cfe580",
-    "apt-11590-7cb9efef64",
-    "apt-11710-2f75e72dbc",
-    "apt-11530-ae86c7f659",
-    "apt-11590-cacc4a77a2"
+    "apt-11680-0f46cc41e6",
+    "apt-11680-f643af03bf",
+    "apt-11230-b16158b236",
+    "apt-11290-d314287f38",
+    "apt-11290-16852a36ac",
+    "apt-11305-00aeade919",
+    "apt-11470-9f8b3e3b09",
+    "apt-11500-b18ede1916"
   ],
   "rejected": [],
   "usage": {
-    "input_tokens": 6,
-    "output_tokens": 5206,
-    "cache_read_input_tokens": 4922,
-    "calls": 3
+    "input_tokens": 38,
+    "output_tokens": 35689,
+    "cache_read_input_tokens": 40632,
+    "calls": 18
   },
   "learn": {
     "collected": {
-      "youtube": 50,
-      "tiktok": 261
+      "youtube": 58,
+      "tiktok": 294
     },
-    "scored": 50,
+    "scored": 53,
     "weights": {
       "theme": {
-        "midnight": 1.21,
-        "ember": 0.93,
-        "paper": 1.48,
-        "forest": 0.69
+        "midnight": 1.16,
+        "ember": 0.91,
+        "paper": 1.45,
+        "forest": 0.67
       },
       "hook": {
-        "question": 1.0,
-        "number": 1.17,
-        "contrast": 1.02
+        "question": 0.97,
+        "number": 1.15,
+        "contrast": 1.0
       },
       "photo": {
-        "on": 1.02,
+        "on": 0.99,
         "off": 1.0,
-        "clip": 1.13
+        "clip": 1.11
       },
       "outro": {
-        "comment": 1.11,
-        "loop": 1.04
+        "comment": 1.09,
+        "loop": 1.03
       }
     },
     "samples": {
       "theme": {
         "ember": 9,
         "forest": 9,
-        "midnight": 14,
+        "midnight": 16,
         "paper": 6
       },
       "hook": {
-        "contrast": 16,
-        "question": 13,
+        "contrast": 17,
+        "question": 14,
         "number": 9
       },
       "photo": {
         "clip": 25,
-        "on": 9
+        "on": 11
       },
       "outro": {
-        "comment": 6,
-        "loop": 4
+        "loop": 6,
+        "comment": 6
       }
     },
     "lessons": [
@@ -86,17 +86,9 @@
     "failed": 0
   },
   "shorts": {
-    "made": [
-      "seoul-jung-2026-09",
-      "seoul-jongno-2026-09",
-      "seoul-q-outside-seoul-dong-202610"
-    ],
+    "made": [],
     "failed": [],
-    "uploaded": [
-      "ZPB0l1fN10E",
-      "Vdw5SQkcIj0",
-      "DXDmZUIyPUQ"
-    ]
+    "uploaded": []
   },
-  "site_posts": 169
+  "site_posts": 177
 }
