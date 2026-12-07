@@ -702,7 +702,12 @@ class QuizScene(CardScene):
         self.cards = [self._card(dict(it, rank=f"{k}", sub=it["place"]), k == len(answers))
                       for k, it in enumerate(answers, 1)]
         self.it = items[stage] if 0 <= stage < n else None
-        self.pause = (self.it or {}).get("pause", 0.0)
+        # 훅 장면도 글자만 있는 표지 대신 첫 문제 카드(가격 '?')를 바로 보여 준다 — 12-08 처음 보는 사람 검사
+        # 클릭 2('글자만 있는 표지, 맞혀 보고 싶게 만드는 단지명·평수가 없다'). 카운트다운은 문제 장면에서만.
+        self.preview = stage < 0 and bool(items) and bool(items[0].get("quiz"))
+        if self.preview:
+            self.it = items[0]
+        self.pause = 0.0 if self.preview else (self.it or {}).get("pause", 0.0)
         if self.pause:          # 자막은 말하는 동안에만 나눠 보이고, 카운트다운 동안은 마지막 구절 유지
             talk = max(0.3, seconds - self.pause - 0.35)
             tot = sum(len(c) for c in self.caps) or 1
@@ -712,8 +717,9 @@ class QuizScene(CardScene):
                 acc += len(c)
         if self.it:
             it = self.it
-            num = sum(1 for x in items[:stage + 1] if x.get("quiz"))
-            self.chip = _sprite(f"문제 {num} / {len(answers)}", font(46), th["accent"])
+            num = sum(1 for x in items[:max(stage, 0) + 1] if x.get("quiz"))
+            chip = f["question"] if self.preview else f"문제 {num} / {len(answers)}"
+            self.chip = _sprite(chip, font(46), th["accent"], W - 200)
             self.name = _sprite(it["label"], font(84), th["text"], W - 200)
             self.place = _sprite(it["place"], font(54, False), th["muted"])
             self.facts = [_sprite(x, font(54), th["text"]) for x in it["facts"]]
@@ -731,7 +737,8 @@ class QuizScene(CardScene):
         d = ImageDraw.Draw(fr)
         d.rounded_rectangle((60, 450, W - 60, 1500), radius=34, outline=th["grid"], width=2)
         first = it.get("quiz")       # 문제 장면만 정보가 차례로 등장, 정답 장면은 이미 떠 있는 상태
-        anim = (lambda sp, y, delay: _put(fr, sp, y, t, delay)) if first else (lambda sp, y, delay: fr.paste(sp, (0, y), sp))
+        anim = ((lambda sp, y, delay: _put(fr, sp, y, t, delay)) if first and not self.preview
+                else (lambda sp, y, delay: fr.paste(sp, (0, y), sp)))
         anim(self.chip, 485, 0.0)
         anim(self.name, 570, 0.1)
         y = 570 + self.name.height + 20
@@ -743,7 +750,9 @@ class QuizScene(CardScene):
         x0, y0, x1, y1 = self.BOX
         d.rounded_rectangle(self.BOX, radius=28, outline=th["accent"], width=5)
         cy = (y0 + y1) // 2
-        if first:
+        if self.preview:
+            fr.paste(self.qmark, (0, cy - self.qmark.height // 2), self.qmark)
+        elif first:
             cd0 = self.seconds - self.pause
             left = self.seconds - t
             if t < cd0:
