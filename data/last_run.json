@@ -2,72 +2,72 @@
   "command": "all",
   "demo": false,
   "errors": [],
-  "collected_new": 6,
+  "collected_new": 0,
   "collect_errors": [],
   "published": [
-    "apt-11680-0f46cc41e6",
-    "apt-11680-f643af03bf",
-    "apt-11230-b16158b236",
-    "apt-11290-d314287f38",
-    "apt-11290-16852a36ac",
-    "apt-11305-00aeade919",
-    "apt-11470-9f8b3e3b09",
-    "apt-11500-b18ede1916"
+    "apt-11290-af6b582bf7",
+    "apt-11305-eb69eafbcf",
+    "apt-11380-11e8a09bd5",
+    "apt-11380-c57024c4d6",
+    "apt-11545-0b9dc27560",
+    "apt-11680-7e39c12186",
+    "apt-11290-17f37f429e",
+    "apt-11350-8ae50c27e5"
   ],
   "rejected": [],
   "usage": {
-    "input_tokens": 38,
-    "output_tokens": 35689,
-    "cache_read_input_tokens": 40632,
-    "calls": 18
+    "input_tokens": 40,
+    "output_tokens": 39907,
+    "cache_read_input_tokens": 42300,
+    "calls": 20
   },
   "learn": {
     "collected": {
       "youtube": 58,
-      "tiktok": 294
+      "tiktok": 328
     },
-    "scored": 53,
+    "scored": 58,
     "weights": {
       "theme": {
-        "midnight": 1.16,
-        "ember": 0.91,
-        "paper": 1.45,
+        "midnight": 1.14,
+        "ember": 0.92,
+        "paper": 1.44,
         "forest": 0.67
       },
       "hook": {
-        "question": 0.97,
-        "number": 1.15,
-        "contrast": 1.0
+        "question": 0.95,
+        "number": 1.11,
+        "contrast": 0.99
       },
       "photo": {
-        "on": 0.99,
+        "on": 1.04,
         "off": 1.0,
-        "clip": 1.11
+        "clip": 1.06
       },
       "outro": {
-        "comment": 1.09,
-        "loop": 1.03
+        "comment": 1.1,
+        "loop": 0.97
       }
     },
     "samples": {
       "theme": {
-        "ember": 9,
-        "forest": 9,
-        "midnight": 16,
+        "ember": 11,
+        "forest": 10,
+        "midnight": 17,
         "paper": 6
       },
       "hook": {
         "contrast": 17,
-        "question": 14,
-        "number": 9
+        "question": 16,
+        "number": 11
       },
       "photo": {
-        "clip": 25,
-        "on": 11
+        "clip": 28,
+        "on": 12
       },
       "outro": {
-        "loop": 6,
-        "comment": 6
+        "loop": 8,
+        "comment": 8
       }
     },
     "lessons": [
@@ -86,9 +86,13 @@
     "failed": 0
   },
   "shorts": {
-    "made": [],
+    "made": [
+      "seoul-q-price-quiz-202610"
+    ],
     "failed": [],
-    "uploaded": []
+    "uploaded": [
+      "4BjXe-HKjXU"
+    ]
   },
-  "site_posts": 177
+  "site_posts": 185
 }
