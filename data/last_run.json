@@ -2,50 +2,50 @@
   "command": "all",
   "demo": false,
   "errors": [],
-  "collected_new": 0,
+  "collected_new": 181,
   "collect_errors": [],
   "published": [
-    "apt-11290-af6b582bf7",
-    "apt-11305-eb69eafbcf",
-    "apt-11380-11e8a09bd5",
-    "apt-11380-c57024c4d6",
-    "apt-11545-0b9dc27560",
-    "apt-11680-7e39c12186",
-    "apt-11290-17f37f429e",
-    "apt-11350-8ae50c27e5"
+    "apt-11410-dd3eff65e9",
+    "apt-11410-356606a96a",
+    "apt-11410-4a846c230c",
+    "apt-11620-63c453407a",
+    "apt-11230-c6ce48780c",
+    "apt-11350-21bbe24d02",
+    "apt-11350-bf891d8959",
+    "apt-11380-ded6d6db03"
   ],
   "rejected": [],
   "usage": {
-    "input_tokens": 40,
-    "output_tokens": 39907,
-    "cache_read_input_tokens": 42300,
-    "calls": 20
+    "input_tokens": 46,
+    "output_tokens": 45893,
+    "cache_read_input_tokens": 48668,
+    "calls": 23
   },
   "learn": {
     "collected": {
-      "youtube": 58,
-      "tiktok": 328
+      "youtube": 59,
+      "tiktok": 336
     },
     "scored": 58,
     "weights": {
       "theme": {
-        "midnight": 1.14,
-        "ember": 0.92,
+        "midnight": 1.11,
+        "ember": 0.93,
         "paper": 1.44,
-        "forest": 0.67
+        "forest": 0.69
       },
       "hook": {
-        "question": 0.95,
-        "number": 1.11,
-        "contrast": 0.99
+        "question": 0.96,
+        "number": 1.1,
+        "contrast": 0.98
       },
       "photo": {
-        "on": 1.04,
+        "on": 1.02,
         "off": 1.0,
         "clip": 1.06
       },
       "outro": {
-        "comment": 1.1,
+        "comment": 1.12,
         "loop": 0.97
       }
     },
@@ -87,12 +87,12 @@
   },
   "shorts": {
     "made": [
-      "seoul-q-price-quiz-202610"
+      "seoul-q-priciest-dong-202610"
     ],
     "failed": [],
     "uploaded": [
-      "4BjXe-HKjXU"
+      "Il9Iv1zHIi4"
     ]
   },
-  "site_posts": 185
+  "site_posts": 193
 }

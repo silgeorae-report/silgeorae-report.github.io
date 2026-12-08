@@ -1,23 +1,23 @@
 {
  "weights": {
   "theme": {
-   "midnight": 1.14,
-   "ember": 0.92,
+   "midnight": 1.11,
+   "ember": 0.93,
    "paper": 1.44,
-   "forest": 0.67
+   "forest": 0.69
   },
   "hook": {
-   "question": 0.95,
-   "number": 1.11,
-   "contrast": 0.99
+   "question": 0.96,
+   "number": 1.1,
+   "contrast": 0.98
   },
   "photo": {
-   "on": 1.04,
+   "on": 1.02,
    "off": 1.0,
    "clip": 1.06
   },
   "outro": {
-   "comment": 1.1,
+   "comment": 1.12,
    "loop": 0.97
   }
  },
@@ -662,7 +662,33 @@
      "loop": 0.97
     }
    }
+  },
+  {
+   "at": "2026-12-08",
+   "scored": 58,
+   "weights": {
+    "theme": {
+     "midnight": 1.11,
+     "ember": 0.93,
+     "paper": 1.44,
+     "forest": 0.69
+    },
+    "hook": {
+     "question": 0.96,
+     "number": 1.1,
+     "contrast": 0.98
+    },
+    "photo": {
+     "on": 1.02,
+     "off": 1.0,
+     "clip": 1.06
+    },
+    "outro": {
+     "comment": 1.12,
+     "loop": 0.97
+    }
+   }
   }
  ],
- "updated_at": "2026-12-07T17:05:47+00:00"
+ "updated_at": "2026-12-08T17:10:49+00:00"
 }
