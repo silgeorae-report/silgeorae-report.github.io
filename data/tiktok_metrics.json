@@ -1618,6 +1618,11 @@
    "views": 0,
    "likes": 0,
    "comments": 0
+  },
+  "2026-12-08": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
   }
  },
  "seoul-q-budget-map-202610": {
@@ -1657,6 +1662,11 @@
    "views": 0,
    "likes": 0,
    "comments": 0
+  },
+  "2026-12-08": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
   }
  },
  "seoul-gwangjin-2026-09": {
@@ -1674,6 +1684,11 @@
    "views": 0,
    "likes": 0,
    "comments": 0
+  },
+  "2026-12-08": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
   }
  },
  "seoul-jongno-2026-09": {
@@ -1684,6 +1699,11 @@
   },
   "2026-12-07": {
    "views": 8,
+   "likes": 0,
+   "comments": 0
+  },
+  "2026-12-08": {
+   "views": 9,
    "likes": 0,
    "comments": 0
   }
@@ -1698,10 +1718,20 @@
    "views": 323,
    "likes": 1,
    "comments": 0
+  },
+  "2026-12-08": {
+   "views": 352,
+   "likes": 1,
+   "comments": 1
   }
  },
  "seoul-jung-2026-09": {
   "2026-12-07": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
+  },
+  "2026-12-08": {
    "views": 0,
    "likes": 0,
    "comments": 0
@@ -1710,6 +1740,11 @@
  "seoul-q-price-quiz-202610": {
   "2026-12-07": {
    "views": 0,
+   "likes": 0,
+   "comments": 0
+  },
+  "2026-12-08": {
+   "views": 70,
    "likes": 0,
    "comments": 0
   }
