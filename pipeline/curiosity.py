@@ -455,6 +455,11 @@ class CardScene:
         self.q_big = _sprite(f["question"], font(104), th["text"], W - 160)
         self.q_small = _sprite(f["short"], font(72), th["accent"])
         self.cards = [self._card(it, i == n - 1) for i, it in enumerate(f["items"])]
+        # 훅 화면에 1위 카드를 이름만 가린 채('???') 미리 보여 준다 — 12-09 처음 보는 사람 검사 비싼 동네 TOP 5
+        # 클릭 2('글자뿐인 표지, 숫자·시각적 훅이 없다'). 1위 값(가격)이 보이고 어디인지는 끝까지 봐야 안다.
+        top = f["items"][-1] if f["items"] else None
+        self.teaser = (self._card(dict(top, label="??? 어디일까요"), True)
+                       if self.hook and top and top.get("rank") and top.get("value") else None)
         self.cta = _sprite("댓글로 알려 주세요", font(56), th["accent"]) if stage >= n else None
         self.caps = _chunks(narration, 16)
         tot = sum(len(c) for c in self.caps) or 1
@@ -532,6 +537,8 @@ class CardScene:
             w = int((W - 360) * ease((t - 0.4) / 0.8))
             d.rounded_rectangle((180, 560 + self.q_big.height + 50, 180 + max(w, 8), 572 + self.q_big.height + 50),
                                 radius=6, fill=self.th["accent"])
+            if self.teaser is not None:
+                _put(fr, self.teaser, 560 + self.q_big.height + 130, t, 0.0, 0.3, 40)
         else:
             fr.paste(self.q_small, (0, 330), self.q_small)
             shown = min(self.stage + 1, n)

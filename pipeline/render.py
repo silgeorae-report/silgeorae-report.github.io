@@ -53,7 +53,13 @@ _BG = None
 
 def _wrap(draw, text: str, f, width: int) -> list[str]:
     lines, cur = [], ""
-    for word in text.split():
+    words: list[str] = []
+    for w in text.split():  # 'TOP 5'처럼 짧은 숫자는 앞 단어와 붙여 숫자만 한 줄에 남지 않게
+        if words and w.isdigit() and len(w) <= 2:
+            words[-1] += " " + w
+        else:
+            words.append(w)
+    for word in words:
         trial = (cur + " " + word).strip()
         if draw.textlength(trial, font=f) <= width:
             cur = trial
