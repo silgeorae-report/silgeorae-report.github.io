@@ -2,51 +2,51 @@
   "command": "all",
   "demo": false,
   "errors": [],
-  "collected_new": 159,
+  "collected_new": 171,
   "collect_errors": [],
   "published": [
-    "apt-11500-3987fb26ca",
-    "apt-11380-6019555766",
-    "apt-11740-6340d397e2",
-    "apt-11740-bf466fb732",
-    "apt-11740-3632c377de",
-    "apt-11350-e13d6ebb58",
-    "apt-11530-55fa167e92",
-    "apt-11530-d3e6dbe012"
+    "apt-11350-6ffe51e8f9",
+    "apt-11200-b156c20a35",
+    "apt-11290-5f7f142433",
+    "apt-11530-9c05d5f5cd",
+    "apt-11560-2da0db7cf6",
+    "apt-11620-a7897de92d",
+    "apt-11680-08fc574c82",
+    "apt-11440-87a406110a"
   ],
   "rejected": [],
   "usage": {
-    "input_tokens": 40,
-    "output_tokens": 40393,
-    "cache_read_input_tokens": 42300,
-    "calls": 20
+    "input_tokens": 36,
+    "output_tokens": 35248,
+    "cache_read_input_tokens": 37600,
+    "calls": 18
   },
   "learn": {
     "collected": {
-      "youtube": 60,
-      "tiktok": 353
+      "youtube": 61,
+      "tiktok": 417
     },
-    "scored": 59,
+    "scored": 60,
     "weights": {
       "theme": {
-        "midnight": 1.11,
-        "ember": 0.94,
-        "paper": 1.42,
-        "forest": 0.69
+        "midnight": 1.09,
+        "ember": 0.92,
+        "paper": 1.4,
+        "forest": 0.68
       },
       "hook": {
-        "question": 0.97,
-        "number": 1.09,
-        "contrast": 0.98
+        "question": 0.95,
+        "number": 1.07,
+        "contrast": 0.96
       },
       "photo": {
-        "on": 1.02,
+        "on": 1.0,
         "off": 1.0,
-        "clip": 1.06
+        "clip": 1.04
       },
       "outro": {
-        "comment": 1.12,
-        "loop": 0.98
+        "comment": 1.1,
+        "loop": 0.97
       }
     },
     "samples": {
@@ -70,7 +70,6 @@
         "comment": 8
       }
     },
-    "lessons_updated": true,
     "lessons": [
       "제목에 '거래량·중위가·최고가'처럼 지표 이름을 나열하거나 '실거래 정리'만 붙이지 마세요. 이런 요약형 제목은 하위권에 몰려 있습니다. 대신 구체적인 대상 하나를 제목의 중심에 두세요. 예를 들면 실제 단지명과 그 거래가, 또는 시청자가 답을 궁금해할 질문입니다.",
       "구 단위 월간 영상이라면 그달의 대표 단지명과 실거래가를 제목에 직접 넣으세요. 상위권 구별 영상은 대부분 단지명과 가격이 제목에 있었고, 하위권 구별 영상은 대부분 구 이름과 달, 일반 지표만 있었습니다. 도입부 첫 문장도 같은 단지와 가격으로 시작해 제목과 맞추세요.",
@@ -88,12 +87,12 @@
   },
   "shorts": {
     "made": [
-      "seoul-q-most-traded-202610"
+      "seoul-q-metro-dong-202610"
     ],
     "failed": [],
     "uploaded": [
-      "L5hgJDvJj0k"
+      "FkpfaAdFVV4"
     ]
   },
-  "site_posts": 201
+  "site_posts": 209
 }

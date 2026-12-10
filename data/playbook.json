@@ -1,24 +1,24 @@
 {
  "weights": {
   "theme": {
-   "midnight": 1.11,
-   "ember": 0.94,
-   "paper": 1.42,
-   "forest": 0.69
+   "midnight": 1.09,
+   "ember": 0.92,
+   "paper": 1.4,
+   "forest": 0.68
   },
   "hook": {
-   "question": 0.97,
-   "number": 1.09,
-   "contrast": 0.98
+   "question": 0.95,
+   "number": 1.07,
+   "contrast": 0.96
   },
   "photo": {
-   "on": 1.02,
+   "on": 1.0,
    "off": 1.0,
-   "clip": 1.06
+   "clip": 1.04
   },
   "outro": {
-   "comment": 1.12,
-   "loop": 0.98
+   "comment": 1.1,
+   "loop": 0.97
   }
  },
  "lessons": [
@@ -714,7 +714,33 @@
      "loop": 0.98
     }
    }
+  },
+  {
+   "at": "2026-12-10",
+   "scored": 60,
+   "weights": {
+    "theme": {
+     "midnight": 1.09,
+     "ember": 0.92,
+     "paper": 1.4,
+     "forest": 0.68
+    },
+    "hook": {
+     "question": 0.95,
+     "number": 1.07,
+     "contrast": 0.96
+    },
+    "photo": {
+     "on": 1.0,
+     "off": 1.0,
+     "clip": 1.04
+    },
+    "outro": {
+     "comment": 1.1,
+     "loop": 0.97
+    }
+   }
   }
  ],
- "updated_at": "2026-12-09T17:30:33+00:00"
+ "updated_at": "2026-12-10T17:32:17+00:00"
 }
