@@ -820,6 +820,8 @@ class TikTokPriorityTest(unittest.TestCase):
                 {"slug": "seoul-gangnam-2026-09", "variant": None}]
         self.assertEqual([r["slug"] for r in sorted(rows, key=t._priority)],
                          ["seoul-3d-202610", "seoul-mapo-2026-09", "seoul-gangnam-2026-09"])
+        # 12-11부터 TikTok에는 특집만 (구 리포트는 TIKTOK_REGIONAL=True일 때만)
+        self.assertEqual([r["slug"] for r in rows if t._eligible(r)], ["seoul-3d-202610"])
 
 
 class BuildYearTest(unittest.TestCase):

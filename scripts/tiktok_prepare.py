@@ -23,6 +23,10 @@ BASE = "https://silgeorae-report.github.io"
 # 나머지는 0회였다 (11-24 4편 중 1편, 11-27·11-28 2편 중 1편 — 11-29 성과 평가)
 MAX_PER_DAY = 1
 DAYS_BACK = 3
+# 구 리포트(지역) 영상은 TikTok에 올리지 않는다 (12-11 결정, 측정 12-25).
+# 12-02 이후 TikTok 구 리포트 8편 중 7편 0회·1편 9회 vs 같은 기간 특집 6편 중 5편 83~357회.
+# 0회 영상을 계속 올리면 계정 반응률만 떨어뜨린다. 되돌리려면 True.
+TIKTOK_REGIONAL = False
 
 
 def caption(title: str, tags: list[str]) -> str:
@@ -50,6 +54,10 @@ def _priority(row) -> int:
     except (ValueError, TypeError):
         fmt = None
     return 0 if fmt in ("curiosity", "timelapse3d", "map") else 1
+
+
+def _eligible(row) -> bool:
+    return TIKTOK_REGIONAL or _priority(row) == 0
 
 
 def main():
@@ -99,7 +107,7 @@ def main():
     for r in rows:
         if len(queue) >= MAX_PER_DAY:
             break
-        if r["slug"] in posted:
+        if r["slug"] in posted or not _eligible(r):
             continue
         if _priority(r) == 0 and _kind(r["slug"]) in done_kinds:   # 같은 특집(기간만 다른 것)은 다시 앞세우지 않음
             continue
