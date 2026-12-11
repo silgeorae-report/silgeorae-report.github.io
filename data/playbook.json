@@ -47,27 +47,6 @@
     },
     "photo": {
      "on": 1.0,
-     "off": 1.0
-    }
-   }
-  },
-  {
-   "at": "2026-11-15",
-   "scored": 0,
-   "weights": {
-    "theme": {
-     "midnight": 1.0,
-     "ember": 1.0,
-     "paper": 1.0,
-     "forest": 1.0
-    },
-    "hook": {
-     "question": 1.0,
-     "number": 1.0,
-     "contrast": 1.0
-    },
-    "photo": {
-     "on": 1.0,
      "off": 1.0,
      "clip": 1.0
     }
@@ -740,7 +719,33 @@
      "loop": 0.97
     }
    }
+  },
+  {
+   "at": "2026-12-11",
+   "scored": 60,
+   "weights": {
+    "theme": {
+     "midnight": 1.09,
+     "ember": 0.92,
+     "paper": 1.4,
+     "forest": 0.68
+    },
+    "hook": {
+     "question": 0.95,
+     "number": 1.07,
+     "contrast": 0.96
+    },
+    "photo": {
+     "on": 1.0,
+     "off": 1.0,
+     "clip": 1.04
+    },
+    "outro": {
+     "comment": 1.1,
+     "loop": 0.97
+    }
+   }
   }
  ],
- "updated_at": "2026-12-10T17:32:17+00:00"
+ "updated_at": "2026-12-11T17:26:33+00:00"
 }

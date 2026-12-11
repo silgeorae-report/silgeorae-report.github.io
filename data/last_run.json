@@ -2,29 +2,29 @@
   "command": "all",
   "demo": false,
   "errors": [],
-  "collected_new": 171,
+  "collected_new": 134,
   "collect_errors": [],
   "published": [
-    "apt-11350-6ffe51e8f9",
-    "apt-11200-b156c20a35",
-    "apt-11290-5f7f142433",
-    "apt-11530-9c05d5f5cd",
-    "apt-11560-2da0db7cf6",
-    "apt-11620-a7897de92d",
-    "apt-11680-08fc574c82",
-    "apt-11440-87a406110a"
+    "apt-11680-c3e1bedccf",
+    "apt-11470-921918fd13",
+    "apt-11545-790664a4b4",
+    "apt-11740-c2d0784c72",
+    "apt-11740-a768cb5c9f",
+    "apt-11230-a75d283adf",
+    "apt-11290-55eea11536",
+    "apt-11350-6c96aead3f"
   ],
   "rejected": [],
   "usage": {
-    "input_tokens": 36,
-    "output_tokens": 35248,
-    "cache_read_input_tokens": 37600,
-    "calls": 18
+    "input_tokens": 46,
+    "output_tokens": 47870,
+    "cache_read_input_tokens": 48668,
+    "calls": 23
   },
   "learn": {
     "collected": {
-      "youtube": 61,
-      "tiktok": 417
+      "youtube": 62,
+      "tiktok": 418
     },
     "scored": 60,
     "weights": {
@@ -87,12 +87,12 @@
   },
   "shorts": {
     "made": [
-      "seoul-q-metro-dong-202610"
+      "seoul-q-pyeong84-202610"
     ],
     "failed": [],
     "uploaded": [
-      "FkpfaAdFVV4"
+      "nAIihtwVpH4"
     ]
   },
-  "site_posts": 209
+  "site_posts": 217
 }
