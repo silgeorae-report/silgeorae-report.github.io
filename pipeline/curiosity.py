@@ -387,6 +387,7 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
             period=period, question="국민평형 84㎡, 서울에서 가장 비싼 구와 싼 구", short="국민평형 84㎡ 구별 가격",
             intro="같은 국민평형 84㎡ 아파트, 서울 어느 구가 가장 비쌀까요?",
             items=items, outro="여러분 동네 국민평형은 얼마일까요? 댓글로 알려 주세요.",
+            teaser={"rank": "", "label": "??? ÷ ???", "value": ratio, "sub": ""},
             title=f"국민평형 84㎡ 서울에서 가장 비싼 구 vs 가장 싼 구 ({period} 실거래)",
             tags=["국민평형", "84제곱미터", "서울아파트", "실거래가", "부동산"],
             desc=(f"{period} 서울 아파트 매매 중 전용 80~86㎡ 거래의 구별 가격 중간값입니다"
@@ -458,8 +459,13 @@ class CardScene:
         # 훅 화면에 1위 카드를 이름만 가린 채('???') 미리 보여 준다 — 12-09 처음 보는 사람 검사 비싼 동네 TOP 5
         # 클릭 2('글자뿐인 표지, 숫자·시각적 훅이 없다'). 1위 값(가격)이 보이고 어디인지는 끝까지 봐야 안다.
         top = f["items"][-1] if f["items"] else None
-        self.teaser = (self._card(dict(top, label="??? 어디일까요"), True)
-                       if self.hook and top and top.get("rank") and top.get("value") else None)
+        if self.hook and f.get("teaser"):
+            # 주제가 직접 정한 미리보기 카드(12-12 처음 보는 사람 검사 국민평형 84㎡ 클릭 2 — '답의 단서가 없다,
+            # 가격 차이 배수를 크게, 구 이름은 가려서')
+            self.teaser = self._card(f["teaser"], True)
+        else:
+            self.teaser = (self._card(dict(top, label="??? 어디일까요"), True)
+                           if self.hook and top and top.get("rank") and top.get("value") else None)
         self.cta = _sprite("댓글로 알려 주세요", font(56), th["accent"]) if stage >= n else None
         self.caps = _chunks(narration, 16)
         tot = sum(len(c) for c in self.caps) or 1
