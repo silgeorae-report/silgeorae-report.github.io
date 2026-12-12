@@ -5,42 +5,42 @@
   "collected_new": 134,
   "collect_errors": [],
   "published": [
-    "apt-11680-c3e1bedccf",
-    "apt-11470-921918fd13",
-    "apt-11545-790664a4b4",
-    "apt-11740-c2d0784c72",
-    "apt-11740-a768cb5c9f",
-    "apt-11230-a75d283adf",
-    "apt-11290-55eea11536",
-    "apt-11350-6c96aead3f"
+    "apt-11500-fc65261a90",
+    "apt-11530-80402fe049",
+    "apt-11290-71901afa36",
+    "apt-11290-4eea17b96b",
+    "apt-11200-9f9cfb57cb",
+    "apt-11530-9b0af03192",
+    "apt-11545-62e270d176",
+    "apt-11200-658fca4e82"
   ],
   "rejected": [],
   "usage": {
-    "input_tokens": 46,
-    "output_tokens": 47870,
-    "cache_read_input_tokens": 48668,
-    "calls": 23
+    "input_tokens": 36,
+    "output_tokens": 36878,
+    "cache_read_input_tokens": 37600,
+    "calls": 18
   },
   "learn": {
     "collected": {
-      "youtube": 62,
-      "tiktok": 418
+      "youtube": 63,
+      "tiktok": 496
     },
-    "scored": 60,
+    "scored": 61,
     "weights": {
       "theme": {
-        "midnight": 1.09,
+        "midnight": 1.08,
         "ember": 0.92,
         "paper": 1.4,
-        "forest": 0.68
+        "forest": 0.67
       },
       "hook": {
-        "question": 0.95,
+        "question": 0.94,
         "number": 1.07,
-        "contrast": 0.96
+        "contrast": 0.95
       },
       "photo": {
-        "on": 1.0,
+        "on": 0.99,
         "off": 1.0,
         "clip": 1.04
       },
@@ -87,12 +87,12 @@
   },
   "shorts": {
     "made": [
-      "seoul-q-pyeong84-202610"
+      "seoul-q-old-vs-new-202610"
     ],
     "failed": [],
     "uploaded": [
-      "nAIihtwVpH4"
+      "D0VQjmTVqqA"
     ]
   },
-  "site_posts": 217
+  "site_posts": 225
 }
