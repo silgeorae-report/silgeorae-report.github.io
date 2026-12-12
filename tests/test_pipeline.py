@@ -503,12 +503,43 @@ class MediaFallbackTest(unittest.TestCase):
         stats.json.return_value = {"items": [{"id": "B", "statistics": {"viewCount": "7"}}]}
         with mock.patch.object(youtube, "configured", return_value=True), \
              mock.patch.object(youtube, "analytics", return_value={"A": {"views": 100, "likes": 1, "avg_view_pct": 50.0, "shares": 0}}), \
+             mock.patch.object(youtube, "engaged_views", return_value={"A": 40}), \
              mock.patch.object(youtube, "access_token", return_value="t"), \
              mock.patch.object(metrics.requests, "get", return_value=stats) as get:
             self.assertEqual(metrics.collect_youtube(conn), 2)
         self.assertEqual(get.call_args.kwargs["params"]["id"], "B")
         got = {r["slug"]: (r["views"], r["retention"]) for r in conn.execute("SELECT * FROM metrics")}
         self.assertEqual(got, {"old": (100, 50.0), "new": (7, None)})
+        self.assertEqual(conn.execute("SELECT engaged FROM metrics WHERE slug = 'old'").fetchone()[0], 40)
+
+    def test_complex_high_ties_listed(self):
+        from unittest import mock
+        from pipeline import analyze
+        def row(day, area, price):
+            return {"deal_date": day, "area": area, "price": price, "apt_name": "벽산", "umd": "금호동1가",
+                    "floor": 3, "build_year": 2001, "apt_seq": "x"}
+        rows = [row("2026-02-26", 114.57, 200000), row("2026-06-13", 84.82, 200000), row("2026-07-01", 84.82, 180000)]
+        with mock.patch.object(analyze, "_valid", return_value=rows):
+            f = analyze.complex_page(None, "11200", "성동구", "x", "2026-12-13")["facts"]
+        self.assertEqual(f["high_ties"], "114.57㎡(2026-02-26), 84.82㎡(2026-06-13)")
+        with mock.patch.object(analyze, "_valid", return_value=rows[1:]):
+            self.assertNotIn("high_ties", analyze.complex_page(None, "11200", "성동구", "x", "2026-12-13")["facts"])
+
+    def test_youtube_metrics_survive_engaged_views_failure(self):
+        import sqlite3
+        from unittest import mock
+        from pipeline import metrics, youtube
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        conn.execute("CREATE TABLE videos (slug TEXT, youtube_id TEXT)")
+        conn.execute("INSERT INTO videos VALUES ('old', 'A')")
+        with mock.patch.object(youtube, "configured", return_value=True), \
+             mock.patch.object(youtube, "analytics", return_value={"A": {"views": 100, "likes": 1, "avg_view_pct": 50.0, "shares": 0}}), \
+             mock.patch.object(youtube, "engaged_views", side_effect=youtube.YouTubeError("x")), \
+             mock.patch.object(youtube, "access_token", return_value="t"):
+            self.assertEqual(metrics.collect_youtube(conn), 1)
+        r = conn.execute("SELECT views, retention, engaged FROM metrics").fetchone()
+        self.assertEqual(tuple(r), (100, 50.0, None))
 
     def test_pixabay_clip_requires_korea_tags(self):
         import os

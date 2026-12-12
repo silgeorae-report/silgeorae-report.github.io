@@ -187,6 +187,9 @@ def complex_page(conn, sgg_cd: str, gu_name: str, key: str, as_of: str) -> dict 
         "high_area": f"{hi['area']:.2f}㎡",
         "high_date": hi["deal_date"],
     }
+    ties = [r for r in rows if r["price"] == hi["price"]]
+    if len(ties) > 1:   # 12-13 금호동1가 벽산: 최고가 20억원이 두 면적에서 나왔는데 큰 면적 하나만 최고가로 씀
+        facts["high_ties"] = ", ".join(f"{r['area']:.2f}㎡({r['deal_date']})" for r in ties)
     if len(main_rows) >= 2:
         facts["main_first"] = won(main_rows[0]["price"])
         facts["main_first_date"] = main_rows[0]["deal_date"]

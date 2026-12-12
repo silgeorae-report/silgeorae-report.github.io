@@ -35,17 +35,19 @@ def _ensure(conn):
         conn.execute("ALTER TABLE metrics ADD COLUMN retention REAL")
     if "shares" not in cols:
         conn.execute("ALTER TABLE metrics ADD COLUMN shares INTEGER")
+    if "engaged" not in cols:   # YouTube 유효 조회 — 지금은 기록만, 학습 점수에는 쓰지 않음 (12-13)
+        conn.execute("ALTER TABLE metrics ADD COLUMN engaged INTEGER")
 
 
 def _today() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
 
-def _save(conn, slug, platform, views=None, likes=None, comments=None, day=None, retention=None, shares=None):
+def _save(conn, slug, platform, views=None, likes=None, comments=None, day=None, retention=None, shares=None, engaged=None):
     _ensure(conn)
-    conn.execute("""INSERT OR REPLACE INTO metrics (slug, platform, day, views, likes, comments, retention, shares)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                 (slug, platform, day or _today(), views, likes, comments, retention, shares))
+    conn.execute("""INSERT OR REPLACE INTO metrics (slug, platform, day, views, likes, comments, retention, shares, engaged)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                 (slug, platform, day or _today(), views, likes, comments, retention, shares, engaged))
 
 
 def _int(v):
@@ -67,9 +69,14 @@ def collect_youtube(conn) -> int:
         if youtube.configured():
             end = datetime.now(timezone.utc).date()
             res = youtube.analytics(list(by_id), (end - timedelta(days=90)).isoformat(), end.isoformat())
+            try:  # 유효 조회는 실패해도 나머지 지표는 그대로 저장
+                engaged = youtube.engaged_views(list(by_id), (end - timedelta(days=90)).isoformat(), end.isoformat())
+            except Exception as e:
+                engaged = {}
+                print(f"유효 조회 수집 건너뜀: {type(e).__name__}")
             for vid, m in res.items():
                 _save(conn, by_id[vid], "youtube", m["views"], m["likes"], None,
-                      retention=m["avg_view_pct"], shares=m["shares"])
+                      retention=m["avg_view_pct"], shares=m["shares"], engaged=engaged.get(vid))
                 got[vid] = None
             conn.commit()
     except Exception:

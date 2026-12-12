@@ -197,15 +197,19 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
                          f"그리고 {long} 아파트는 평당 {won(m)}입니다."}
                  for i, (label, long, m, n) in enumerate(vals)]
         hi = max(vals, key=lambda x: x[2])
+        lo = min(vals, key=lambda x: x[2])
         return dict(
-            period=period, question="새 아파트 vs 30년 넘은 아파트, 서울에선 어디가 더 비쌀까?",
+            # 12-13 처음 보는 사람 검사 이해 5·클릭 2('글자뿐, 당연히 새 아파트겠지 싶어 넘긴다') → 답이 뻔하지 않은 질문으로 바꾸고,
+            # 가장 싼 구간의 가격을 연수만 가려 첫 화면에 보여 준다
+            period=period, question="오래된 아파트일수록 쌀까?",
+            teaser={"rank": "", "label": "가장 싼 건 지은 지 ???년", "value": f"평당 {won(lo[2])}", "sub": ""},
             short="새 아파트 vs 오래된 아파트",
-            intro="서울에서 새 아파트와 지은 지 30년 넘은 아파트, 평당 가격은 어느 쪽이 더 높을까요?",
+            intro="서울에서는 오래된 아파트일수록 쌀까요? 지은 햇수별 평당 가격을 비교했습니다.",
             items=items, outro="결과가 예상과 같았나요? 댓글로 알려 주세요.",
-            title=f"새 아파트 vs 30년 넘은 아파트, 서울 평당가 비교 ({period} 실거래)",
+            title=f"오래된 아파트일수록 쌀까? 서울 새 아파트 vs 30년 이상 평당가 ({period} 실거래)",
             tags=["신축아파트", "구축아파트", "서울아파트", "실거래가", "부동산"],
             desc=(f"{period} 서울 아파트 매매 실거래를 준공 후 경과 연수로 나눠 평당(3.3㎡) 중위가를 비교했습니다. "
-                  f"가장 높은 구간은 {hi[1]} 평당 {won(hi[2])}입니다. 단지 위치·규모가 섞인 단순 비교입니다."))
+                  f"가장 높은 구간은 {hi[1]} 평당 {won(hi[2])}입니다. 지은 지 6~9년은 비교에서 뺐고, 단지 위치·규모가 섞인 단순 비교입니다."))
 
     if topic in ("priciest_dong", "cheapest_dong"):
         per = defaultdict(list)
@@ -411,7 +415,7 @@ def script(f: dict, site_url: str) -> dict:
 
 def check(f: dict, sc: dict, banned=()) -> list[str]:
     """대본·제목·설명의 숫자가 모두 화면 값(items) 또는 기간·고정 문구에서 온 것인지."""
-    allowed = {"5", "3.3", "1", "2", "3", "4", "84", "80", "86", "10", "19", "20", "29", "30",
+    allowed = {"5", "3.3", "1", "2", "3", "4", "84", "80", "86", "6", "9", "10", "19", "20", "29", "30",
                str(MIN_DONG_TRADES), str(MIN_GU_TRADES)}
     for it in f["items"]:
         for k in ("rank", "label", "value", "sub"):
