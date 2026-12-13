@@ -33,8 +33,15 @@ MIN_DONG_TRADES = 15          # 동 평당 중위가: 3개월 거래가 이보�
 MIN_GU_TRADES = 10
 BAND = (80.0, 86.0)           # 국민평형: 전용 84㎡ 안팎 (㎡)
 # 만들 순서. 같은 끝 달 안에서 한 바퀴 돌면 다음 끝 달(다음 달)에 다시 처음부터.
-TOPICS = ["price_quiz", "budget_1", "budget_map", "outside_seoul_dong", "priciest_dong", "most_traded", "metro_dong", "pyeong84",
+# 12-13 운영자 의견('실거래가를 그대로 주기보다 흥미를 끄는 관점을') → 내 돈·내 집에 대입되는 관점 3개를 앞에 추가
+TOPICS = ["money_area", "same_home_gap", "first_floor", "price_quiz", "budget_1", "budget_map", "outside_seoul_dong", "priciest_dong", "most_traded", "metro_dong", "pyeong84",
           "old_vs_new", "top_deals", "budget_5", "cheapest_dong", "budget_3"]
+# 구별 관점 편: '10억으로 ○○구에서 몇 평?' — 서울 전체 주제와 번갈아 나가 주제가 바닥나지 않게 한다
+_GU_FIRST = ["11680", "11320", "11710", "11350", "11200", "11500", "11440", "11380", "11740", "11530"]   # 10억 크기가 뚜렷이 갈리고 거래가 많은 구부터
+GU_TOPICS = [f"gu_{code}" for code in _GU_FIRST + [c for c in SEOUL if c not in _GU_FIRST]]
+MONEY = 100000                # '10억으로 몇 평' 기준 금액(만원)
+GAP_MIN = 5                   # 같은 단지·같은 면적 가격 차이: 중개거래가 이만큼 넘는 묶음만
+GAP_BAND = 0.3                # 묶음 중간값에서 30% 넘게 벗어난 거래는 특수 거래일 수 있어 뺀다
 BUDGET_TIERS = (7, 10, 15, 20)  # 예산 지도(budget_map) 구간, 억 원. 국민평형 구별 중간값이 이 값 이하인 구를 차례로 색칠
 QUIZ_MIN_TRADES = 10          # 가격 퀴즈 후보: 3개월 거래가 이만큼 넘는 단지
 QUIZ_PAUSE = 3.0              # 가격 퀴즈 문제 장면 끝의 카운트다운(초, 내레이션 없음)
@@ -80,6 +87,39 @@ def _sqm(area: float) -> str:
     return f"전용 {area:.0f}㎡(약 {area / PYEONG:.0f}평)"
 
 
+def _eok(v) -> str:
+    """카드 설명용 짧은 금액: 254500 → '25.45억' (긴 '25억 4,500만원'은 카드에서 잘림)."""
+    return f"{v / 10000:.4f}".rstrip("0").rstrip(".") + "억"
+
+
+def _homes(rows) -> dict:
+    """같은 단지·같은 전용면적 묶음(중개거래, 이름 있는 단지, 층 정보 있음)."""
+    ok = [r for r in rows if r[8] != "직거래" and r[2] and "(" not in r[2] and r[5]]
+    return _group(ok, lambda r: (r[0], r[1], r[2], round(r[3], 1)), lambda r: r)
+
+
+def _gaps(rows) -> list[dict]:
+    """같은 단지·같은 면적에서 가장 싼 거래와 가장 비싼 거래의 차이, 큰 순. 단지마다 한 번만."""
+    best = {}
+    for (g, u, apt, area), v in _homes(rows).items():
+        med = statistics.median(r[4] for r in v)
+        v = [r for r in v if abs(r[4] / med - 1) <= GAP_BAND]
+        if len(v) < GAP_MIN:
+            continue
+        lo, hi = min(r[4] for r in v), max(r[4] for r in v)
+        cur = {"gu": _gu(g), "umd": u, "apt": re.sub(r"\d+동~\d+동$", "", apt), "area": area, "lo": lo, "hi": hi,
+               "diff": hi - lo, "n": len(v)}
+        k = (g, u, apt)
+        if hi > lo and (k not in best or cur["diff"] > best[k]["diff"]):
+            best[k] = cur
+    return sorted(best.values(), key=lambda x: (-x["diff"], x["apt"]))
+
+
+def _pyeong_for(rows) -> float:
+    """MONEY 로 살 수 있는 전용면적(평) = MONEY ÷ 전용 평당 거래가 중간값."""
+    return MONEY / statistics.median(r[4] / r[3] * PYEONG for r in rows)
+
+
 def facts_for(conn, topic: str, end_ym: str) -> dict | None:
     """주제의 화면·대본 재료. 자료가 부족하면 None.
 
@@ -90,6 +130,116 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
     if len(rows) < 500:
         return None
     total = len(rows)
+
+    if topic == "money_area":
+        per = _group(rows, lambda r: r[0], lambda r: r)
+        ranked = sorted((_pyeong_for(v), _gu(g)) for g, v in per.items() if len(v) >= MIN_GU_TRADES)
+        if len(ranked) < 20:
+            return None
+        n = len(ranked) - 1
+        pick = [ranked[round(n * k / 4)] for k in range(5)]
+        ratio = f"{pick[-1][0] / pick[0][0]:.1f}배"
+        items = [{"rank": "", "label": g, "value": f"전용 {a:.1f}평", "sub": "", "bar": a / pick[-1][0],
+                  "say": (f"{g}에서는 전용 {a:.1f}평." if i == 0 else f"{g} {a:.1f}평." if i < 4 else
+                          f"{g}는 {a:.1f}평. 같은 돈인데 크기가 {ratio} 차이입니다.")} for i, (a, g) in enumerate(pick)]
+        items[-1]["sub"] = f"가장 작은 곳의 {ratio}"
+        return dict(
+            period=period, question="10억으로 서울 아파트 몇 평 살 수 있을까?", short="10억이면 몇 평?",
+            intro="10억으로 서울 아파트, 몇 평까지 살 수 있을까요? 구마다 이렇게 다릅니다.",
+            teaser={"rank": "", "label": "10억 = ???구에서는", "value": f"전용 {pick[0][0]:.1f}평", "sub": ""},
+            items=items, outro="여러분 동네는 10억에 몇 평일까요? 댓글로 알려 주세요.",
+            title=f"10억으로 서울 아파트 몇 평? 구마다 {ratio} 차이",
+            tags=["10억아파트", "내집마련", "서울아파트", "실거래가", "부동산"],
+            desc=(f"{period} 서울 아파트 매매 실거래의 구별 전용면적 평당 중간값으로 10억을 나눠 본 크기입니다. "
+                  f"{pick[0][1]} 전용 {pick[0][0]:.1f}평, {pick[-1][1]} 전용 {pick[-1][0]:.1f}평으로 {ratio} 차이입니다. "
+                  "공급면적이 아닌 전용면적 기준이고, 단지마다 가격은 다릅니다."))
+
+    if topic == "same_home_gap":
+        pick = _gaps(rows)[:5]
+        if len(pick) < 5:
+            return None
+        items = []
+        for i in range(4, -1, -1):
+            x = pick[i]
+            items.append({"rank": f"{i + 1}위", "label": f"{x['gu']} {x['apt']}", "value": f"{won(x['diff'])} 차이",
+                          "sub": f"{x['area']:.0f}㎡ {_eok(x['lo'])}~{_eok(x['hi'])}",
+                          "say": f"{i + 1}위 {x['gu']} {x['apt']}, {won(x['diff'])} 차이." if i else
+                                 f"1위는 {x['gu']} {x['apt']}. 같은 평수인데 {won(x['diff'])} 차이입니다."})
+        top = pick[0]
+        return dict(
+            period=period, question="같은 단지, 같은 평수인데 몇 억 차이?", short="같은 집인데 가격 차이",
+            intro="같은 단지, 같은 평수인데 가격이 몇 억씩 다릅니다. 차이가 가장 컸던 곳, 5위부터 공개합니다.",
+            items=items, outro="이 차이, 층일까요 시기일까요? 여러분 생각을 댓글로 알려 주세요.",
+            title=f"같은 단지 같은 평수인데 {won(top['diff'])} 차이? 서울 가격 차이 TOP 5",
+            tags=["아파트가격차이", "서울아파트", "실거래가", "아파트순위", "부동산"],
+            desc=(f"{period} 서울 아파트 중개거래에서 같은 단지·같은 전용면적의 최저가와 최고가 차이를 비교했습니다"
+                  f"(거래 {GAP_MIN}건 이상, 중간값에서 {GAP_BAND * 100:.0f}% 넘게 벗어난 거래 제외). "
+                  f"1위는 {top['gu']} {top['apt']} {won(top['diff'])}입니다. "
+                  "계약 시기·층·향·내부 상태가 달라 생긴 차이일 수 있습니다."))
+
+    if topic == "first_floor":
+        comp = []
+        for (g, u, apt, area), v in _homes(rows).items():
+            lo, hi = [r[4] for r in v if r[5] == 1], [r[4] for r in v if r[5] >= 5]
+            if lo and len(hi) >= 3:
+                a, b = statistics.median(lo), statistics.median(hi)
+                comp.append((a / b - 1, b - a, f"{_gu(g)} {apt}", area, a, b))
+        if len(comp) < 30:
+            return None
+        cheaper = sum(1 for c in comp if c[0] < 0)
+        rate, gap = statistics.median(c[0] for c in comp), statistics.median(c[1] for c in comp)
+        big = max((c for c in comp if c[0] >= -GAP_BAND), key=lambda c: c[1])
+        if rate >= 0 or gap <= 0:
+            return None
+        rate_s, share = f"{-rate * 100:.1f}%", f"{cheaper / len(comp) * 100:.0f}%"
+        items = [
+            {"rank": "", "label": "같은 단지·평수끼리 비교", "value": f"{len(comp):,}곳", "sub": "1층 vs 5층 이상",
+             "say": f"1층과 5층 이상이 모두 팔린 같은 단지, 같은 평수 {len(comp):,}곳을 비교했습니다."},
+            {"rank": "", "label": "1층이 더 싼 곳", "value": f"{cheaper:,}곳", "sub": f"전체의 {share}",
+             "say": f"1층이 더 싼 곳은 {cheaper:,}곳, {share}였습니다."},
+            {"rank": "", "label": "보통 차이(중간값)", "value": f"{won(gap)} 저렴", "sub": f"{rate_s} 낮음",
+             "say": f"1층은 보통 {rate_s}, {won(gap)} 저렴했습니다."},
+            {"rank": "", "label": big[2], "value": f"{won(big[1])} 차이", "sub": f"1층 {won(big[4])} · 5층 이상 {won(big[5])}",
+             "say": f"차이가 가장 큰 곳은 {big[2]}, {won(big[1])}입니다."},
+        ]
+        return dict(
+            period=period, question="아파트 1층은 얼마나 쌀까?", short="1층 vs 5층 이상",
+            intro="같은 아파트, 같은 평수. 1층이면 얼마나 쌀까요? 실제 거래로 비교했습니다.",
+            teaser={"rank": "", "label": "같은 평수인데 1층은", "value": f"{won(big[1])} 저렴", "sub": "차이가 가장 큰 곳"},
+            items=items, outro="이 정도 차이면 1층, 괜찮으세요? 댓글로 알려 주세요.",
+            title=f"아파트 1층은 얼마나 쌀까? 같은 단지 같은 평수 {len(comp):,}곳 비교",
+            tags=["아파트1층", "로열층", "서울아파트", "실거래가", "부동산"],
+            desc=(f"{period} 서울 아파트 중개거래에서 1층과 5층 이상(3건 이상)이 모두 거래된 같은 단지·같은 전용면적 "
+                  f"{len(comp):,}곳의 가격 중간값을 비교했습니다. 1층이 보통 {rate_s}({won(gap)}) 낮았습니다. "
+                  "계약 시기와 내부 상태 차이는 따로 보정하지 않았습니다."))
+
+    if topic in GU_TOPICS:
+        code = topic[3:]
+        gu, mine = _gu(code), [r for r in rows if r[0] == code]
+        gaps = _gaps(mine)
+        std = [r[4] for r in mine if BAND[0] <= r[3] <= BAND[1]]
+        if len(mine) < 50 or len(std) < MIN_GU_TRADES or not gaps:
+            return None
+        a, seoul, x, med = _pyeong_for(mine), _pyeong_for(rows), gaps[0], statistics.median(std)
+        items = [
+            {"rank": "", "label": f"{gu}에서 10억이면", "value": f"전용 {a:.1f}평", "sub": f"서울 보통 {seoul:.1f}평",
+             "say": f"{gu}에서 10억이면 전용 {a:.1f}평. 서울 보통은 {seoul:.1f}평입니다."},
+            {"rank": "", "label": "국민평형 84㎡ 보통 가격", "value": won(med), "sub": f"거래 {len(std):,}건",
+             "say": f"국민평형 84㎡는 보통 {won(med)}에 거래됐습니다."},
+            {"rank": "", "label": x["apt"], "value": f"{won(x['diff'])} 차이",
+             "sub": f"같은 {x['area']:.0f}㎡ {_eok(x['lo'])}~{_eok(x['hi'])}",
+             "say": f"같은 단지, 같은 평수도 다릅니다. {x['apt']}, {won(x['diff'])} 차이가 났습니다."},
+        ]
+        return dict(
+            period=period, scope=f"서울 {gu}", question=f"10억으로 {gu}에서 몇 평 살 수 있을까?", short=f"10억이면 {gu} 몇 평?",
+            intro=f"10억으로 {gu} 아파트, 몇 평까지 살 수 있을까요?",
+            teaser={"rank": "", "label": f"서울 보통 {seoul:.1f}평, {gu}는", "value": "전용 ???평", "sub": ""},
+            items=items, outro=f"{gu} 10억, 넓은 편일까요 좁은 편일까요? 댓글로 알려 주세요.",
+            title=f"10억으로 {gu}에서 몇 평? 서울 보통은 {seoul:.1f}평",
+            tags=[f"{gu}아파트", "10억아파트", "국민평형", "실거래가", "내집마련"],
+            desc=(f"{period} {gu} 아파트 매매 실거래의 전용면적 평당 중간값으로 10억을 나누면 전용 {a:.1f}평입니다"
+                  f"(서울 전체 {seoul:.1f}평). 국민평형 84㎡(전용 80~86㎡) 가격 중간값은 {won(med)}입니다. "
+                  "공급면적이 아닌 전용면적 기준이고, 같은 평수의 가격 차이는 계약 시기·층·내부 상태 때문일 수 있습니다."))
 
     if topic.startswith("budget_") and topic[7:].isdigit():
         eok = int(topic.split("_")[1])
@@ -495,6 +645,11 @@ class CardScene:
         fill = (255, 255, 255, 30) if not last else (255, 255, 255, 48)
         d.rounded_rectangle((0, 0, W - 121, h - 1), radius=26, fill=fill,
                             outline=th["accent"] if last else th["grid"], width=4 if last else 2)
+        if it.get("bar"):       # 크기 비교 주제: 카드 바닥을 값에 비례해 채워 차이가 눈에 보이게
+            layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            ImageDraw.Draw(layer).rounded_rectangle((6, 6, 6 + int((W - 134) * it["bar"]), h - 7), radius=20,
+                                                    fill=_rgb(th["accent"]) + (120,))
+            img.alpha_composite(layer)
         x = 34
         if it["rank"]:
             rf = font(50)
@@ -823,7 +978,7 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
         db.log_rejection(conn, "video:" + slug, problems)
         raise ValueError("; ".join(problems[:3]))
     s = cfg["shorts"]
-    theme = ["midnight", "ember", "forest"][TOPICS.index(topic) % 3] if topic in TOPICS else "midnight"
+    theme = ["midnight", "ember", "forest"][(TOPICS + GU_TOPICS).index(topic) % 3]
     lines = [f["intro"]] + [it["say"] for it in f["items"]] + [f["outro"]]
     work = out_dir / f"_{slug}"
     work.mkdir(parents=True, exist_ok=True)
@@ -863,15 +1018,24 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
 
 
 def topic_order(conn) -> list[str]:
+    """서울 전체 주제와 구별 편을 번갈아: 바로 전 특집이 서울 전체 주제였으면 구별 편을 앞에.
+    구별 편은 '10억으로 몇 평'의 이어지는 편이라 서울 전체 편(money_area)이 나간 뒤부터."""
+    city, gu = _order(conn, TOPICS), _order(conn, GU_TOPICS)
+    last = conn.execute("SELECT slug FROM videos WHERE slug LIKE 'seoul-q-%' ORDER BY created_at DESC LIMIT 1").fetchone()
+    started = conn.execute("SELECT 1 FROM videos WHERE slug LIKE 'seoul-q-money-area-%'").fetchone()
+    return gu + city if started and not last[0].startswith("seoul-q-gu-") else city + gu
+
+
+def _order(conn, topics: list[str]) -> list[str]:
     """한 번도 안 만든 주제 먼저(TOPICS 순서), 그다음 가장 오래전에 만든 주제 순.
     슬러그에 기간(end_ym)이 들어가 달이 바뀌면 모든 주제가 '안 만든 것'이 되므로,
     기간과 관계없이 주제별 마지막 제작 시각으로 돌아가며 고른다 (12-02: 1억 특집이 이틀 만에 반복된 문제)."""
     last: dict[str, str] = {}
     for slug, at in conn.execute("SELECT slug, created_at FROM videos WHERE slug LIKE 'seoul-q-%'"):
-        for t in TOPICS:
+        for t in topics:
             if slug.startswith(f"seoul-q-{t.replace('_', '-')}-") and slug[len(f"seoul-q-{t.replace('_', '-')}-"):].isdigit():
                 last[t] = max(last.get(t, ""), at or "")
-    return sorted(TOPICS, key=lambda t: (t in last, last.get(t, ""), TOPICS.index(t)))
+    return sorted(topics, key=lambda t: (t in last, last.get(t, ""), topics.index(t)))
 
 
 def produce_due(conn, cfg, out_dir: Path, today: date | None = None, fill_gap: bool = False) -> str | None:
@@ -908,7 +1072,7 @@ def main():
     from . import db
     from .config import load_config as load
     ap = argparse.ArgumentParser()
-    ap.add_argument("--topic", default=TOPICS[0], choices=TOPICS)
+    ap.add_argument("--topic", default=TOPICS[0], choices=TOPICS + GU_TOPICS)
     ap.add_argument("--end", default=None)
     ap.add_argument("--out", default="out")
     ap.add_argument("--list", action="store_true")
@@ -917,7 +1081,7 @@ def main():
     conn = db.connect()
     end = a.end or default_end()
     if a.list:
-        for t in TOPICS:
+        for t in TOPICS + GU_TOPICS:
             f = facts_for(conn, t, end)
             print(t, json.dumps(f, ensure_ascii=False, indent=1) if f else "자료 부족")
         return

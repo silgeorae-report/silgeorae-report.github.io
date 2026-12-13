@@ -676,7 +676,7 @@ class CuriosityTest(unittest.TestCase):
             self.assertEqual(end, "202609")
             self.assertEqual(q._period(end)[1], "2026년 7~9월")
             made = 0
-            for t in q.TOPICS:
+            for t in q.TOPICS + q.GU_TOPICS[:3]:
                 f = q.facts_for(conn, t, end)
                 if not f:
                     continue
@@ -718,11 +718,35 @@ class CuriosityTest(unittest.TestCase):
                 q.produce = orig
             # 주제 순서: 달이 바뀌어도 이미 만든 주제(budget_1)는 맨 뒤로
             order = q.topic_order(conn)
-            self.assertEqual(order[-1], "budget_1")
-            self.assertEqual(order[0], "price_quiz")       # 가격 퀴즈가 다음 차례 (12-07 추가)
-            self.assertEqual(order[1], "budget_map")
+            self.assertEqual(order[len(q.TOPICS) - 1], "budget_1")
+            self.assertEqual(order[:4], ["money_area", "same_home_gap", "first_floor", "price_quiz"])   # 12-13 관점 주제
+            # 서울 전체 편(10억으로 몇 평)이 나간 뒤에는 구별 편과 번갈아
+            add = ("INSERT INTO videos (slug, title, description, tags, seconds, status, created_at, updated_at)"
+                   " VALUES (?, '', '', '[]', 1, 'uploaded', ?, ?)")
+            conn.execute(add, ("seoul-q-money-area-202609", "2099-01-01", ""))
+            self.assertEqual(q.topic_order(conn)[0], q.GU_TOPICS[0])
+            conn.execute(add, (q.slug_for(q.GU_TOPICS[0], "202609"), "2099-01-02", ""))
+            self.assertEqual(q.topic_order(conn)[0], "same_home_gap")
             conn.close()
         self.assertEqual(q.slug_for("budget_1", "202609"), "seoul-q-budget-1-202609")
+
+
+class AnglesTest(unittest.TestCase):
+    """12-13 관점 주제: 같은 집 가격 차이·10억 크기 계산."""
+    def row(self, apt, price, floor=10, kind="중개거래", area=84.9):
+        return ("11350", "상계동", apt, area, price, floor, 2000, "2026-10-01", kind)
+
+    def test_gaps_exclude_direct_and_outliers(self):
+        from pipeline import curiosity as q
+        rows = [self.row("가", p) for p in (100000, 101000, 102000, 103000, 110000)]
+        rows += [self.row("가", 60000), self.row("가", 200000), self.row("가", 99000, kind="직거래")]   # 특수 거래로 보고 뺌
+        rows += [self.row("나", 90000), self.row("나", 120000)]                                          # 거래 수 부족
+        gaps = q._gaps(rows)
+        self.assertEqual([(g["apt"], g["lo"], g["hi"], g["n"]) for g in gaps], [("가", 100000, 110000, 5)])
+
+    def test_pyeong_for_money(self):
+        from pipeline import curiosity as q
+        self.assertAlmostEqual(q._pyeong_for([self.row("가", 50000, area=q.PYEONG * 10)]), 20.0)   # 평당 5천만원 → 20평
 
 
 class BudgetMapTest(unittest.TestCase):
