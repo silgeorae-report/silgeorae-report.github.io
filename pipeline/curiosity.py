@@ -11,7 +11,9 @@
   상태라 반복 재생 때 '처음 질문'으로 자연스럽게 이어진다.
 """
 import argparse
+import hashlib
 import json
+import math
 import re
 import shutil
 import statistics
@@ -21,8 +23,9 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from . import assets, fx
 from .analyze import PYEONG, prev_ym, won
-from .motion import FPS, THEMES, _chunks, _gradient, _put, _sprite, ease, render_scene
+from .motion import FPS, THEMES, _chunks, _gradient, _put, _sprite, ease, load_clip, load_photo, render_scene
 from .regions import METRO, SEOUL
 from .render import H, W, _wrap, font
 from .timelapse3d import MAP_ATTRIBUTION, default_end
@@ -44,6 +47,7 @@ GAP_MIN = 5                   # 같은 단지·같은 면적 가격 차이: 중�
 GAP_BAND = 0.3                # 묶음 중간값에서 30% 넘게 벗어난 거래는 특수 거래일 수 있어 뺀다
 BUDGET_TIERS = (7, 10, 15, 20)  # 예산 지도(budget_map) 구간, 억 원. 국민평형 구별 중간값이 이 값 이하인 구를 차례로 색칠
 QUIZ_MIN_TRADES = 10          # 가격 퀴즈 후보: 3개월 거래가 이만큼 넘는 단지
+REVEAL_LAST = 0.55            # 마지막(1위) 카드 공개까지 뜸 들이는 시간(초)
 QUIZ_PAUSE = 3.0              # 가격 퀴즈 문제 장면 끝의 카운트다운(초, 내레이션 없음)
 NATION_TOPICS = {"outside_seoul_dong", "metro_dong"}   # data/nation_dong.json (pipeline/nation.py) 이 필요한 주제
 NUM = re.compile(r"\d+(?:[.,]\d+)*")
@@ -593,7 +597,9 @@ class CardScene:
     def __init__(self, f: dict, stage: int, narration: str, seconds: float, theme: str, site_title: str):
         self.f, self.stage, self.seconds = f, stage, seconds
         self.th = th = THEMES[theme]
-        self.bg = _gradient(th)
+        self.backdrop, self.t0 = None, 0.0      # produce() 가 움직이는 배경과 영상 안에서의 시작 시각을 넣는다
+        self.grad = _gradient(th)
+        self.bg = Image.new("RGBA", (W, H), (0, 0, 0, 0))      # 고정 글자(채널 이름·기간) 층
         d = ImageDraw.Draw(self.bg)
         tw = d.textlength(site_title, font=font(40)) + 60
         d.rounded_rectangle(((W - tw) / 2, 150, (W + tw) / 2, 215), radius=32, fill=th["chip"])
@@ -607,6 +613,7 @@ class CardScene:
                font=font(ps, False), fill=th["muted"])
         n = len(f["items"])
         self.hook = stage < 0
+        self.attr = _sprite(MAP_ATTRIBUTION, font(26, False), th["muted"])
         self.q_big = _sprite(f["question"], font(104), th["text"], W - 160)
         self.q_small = _sprite(f["short"], font(72), th["accent"])
         self.cards = [self._card(it, i == n - 1) for i, it in enumerate(f["items"])]
@@ -621,6 +628,12 @@ class CardScene:
             self.teaser = (self._card(dict(top, label="??? 어디일까요"), True)
                            if self.hook and top and top.get("rank") and top.get("value") else None)
         self.cta = _sprite("댓글로 알려 주세요", font(56), th["accent"]) if stage >= n else None
+        self.ghosts = [self._ghost(it, c.height, i == n - 1) for i, (it, c) in enumerate(zip(f["items"], self.cards))]
+        self.dim = [fx.faded(c, 0.5) for c in self.cards]
+        self.locator = None
+        gu = SEOUL.get(str(f.get("topic", ""))[3:], (None,))[0] if str(f.get("topic", "")).startswith("gu_") else None
+        if self.hook and gu:
+            self.locator = _locator(gu, th)
         self.caps = _chunks(narration, 16)
         tot = sum(len(c) for c in self.caps) or 1
         acc, self.cap_at = 0, []
@@ -628,6 +641,38 @@ class CardScene:
             self.cap_at.append(max(0.3, seconds - 0.35) * acc / tot)
             acc += len(c)
         self.cap_sprites = [self._caption(c) for c in self.caps]
+
+    def _base(self, t: float) -> Image.Image:
+        """움직이는 배경 + 고정 글자."""
+        if self.backdrop is None:
+            self.backdrop = fx.Skyline(self.grad, 1, self.th["accent"], _drop(self.f))
+        fr = self.backdrop.at(self.t0 + t)
+        fr.paste(self.bg, (0, 0), self.bg)
+        return fr
+
+    def _ghost(self, it: dict, h: int, last: bool) -> Image.Image:
+        """아직 공개하지 않은 카드 자리: 윤곽과 '?'만 (결과를 암시해 끝까지 기다리게 — arXiv 2009.03784)."""
+        img = Image.new("RGBA", (W, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        a = 190 if last else 90
+        d.rounded_rectangle((60, 0, W - 61, h - 1), radius=26, fill=self.th["top"] + (110,),
+                            outline=_rgb(self.th["accent"] if last else self.th["muted"]) + (a,), width=3 if last else 2)
+        txt = f"{it['rank']}  ?" if it["rank"] else "?"
+        d.text(((W - d.textlength(txt, font=font(54))) / 2, h / 2 - 36), txt, font=font(54),
+               fill=_rgb(self.th["accent"] if last else self.th["muted"]) + (a,))
+        return img
+
+    def events(self) -> list:
+        """효과음 시각표 [(초, 종류)]."""
+        n = len(self.f["items"])
+        if self.hook:
+            return [(0.0, "whoosh"), (0.35, "pop")]
+        if self.stage >= n:
+            return [(0.3, "pop")]
+        ticks = [(0.3 + 0.09 * k, "tick") for k in range(5)]
+        if self.stage == n - 1:
+            return [(0.0, "rise"), (REVEAL_LAST, "ding"), (REVEAL_LAST, "whoosh")]
+        return [(0.05, "whoosh"), (0.2, "pop")] + ticks
 
     def _card(self, it: dict, last: bool) -> Image.Image:
         th = self.th
@@ -642,7 +687,8 @@ class CardScene:
                 sub_below, h = True, 220
         img = Image.new("RGBA", (W - 120, h), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
-        fill = (255, 255, 255, 30) if not last else (255, 255, 255, 48)
+        # 움직이는 배경 위에서도 글자가 읽히게 카드 바탕을 테마의 어두운 색으로 깔고 살짝 밝힌다
+        fill = tuple(min(255, c + (26 if last else 16)) for c in th["top"]) + (215,)
         d.rounded_rectangle((0, 0, W - 121, h - 1), radius=26, fill=fill,
                             outline=th["accent"] if last else th["grid"], width=4 if last else 2)
         if it.get("bar"):       # 크기 비교 주제: 카드 바닥을 값에 비례해 채워 차이가 눈에 보이게
@@ -690,38 +736,81 @@ class CardScene:
         wmax = max(d.textlength(x, font=f) for x in lines) + 90
         d.rounded_rectangle(((W - wmax) / 2, 0, (W + wmax) / 2, h), radius=28, fill=self.th["cap"])
         for i, line in enumerate(lines):
-            d.text(((W - d.textlength(line, font=f)) / 2, 18 + i * 80), line, font=f, fill="#ffffff")
+            x = (W - d.textlength(line, font=f)) / 2
+            for w in re.findall(r"\S+\s*", line):
+                d.text((x, 18 + i * 80), w, font=f, fill=self.th["accent"] if re.search(r"\d", w) else "#ffffff")
+                x += d.textlength(w, font=f)
         return img
 
+    def _entering(self, fr, i: int, y: int, t: float, at: float):
+        """새 카드: 튀어 오르며 들어오고 숫자·막대가 차오른 뒤 빛이 훑고 지나간다."""
+        it, c, last = self.f["items"][i], self.cards[i], i == len(self.cards) - 1
+        p = ease((t - at - 0.1) / 0.6)
+        if p < 1 and t > at and self.counts:
+            live = dict(it, value=fx.count_value(it["value"], max(p, 0.02)))
+            if it.get("bar"):
+                live["bar"] = max(0.03, it["bar"] * p)
+            live = self._card(live, last)
+            c = live if live.height == c.height else c
+        if t < at:
+            fr.paste(self.ghosts[i], (0, y), self.ghosts[i])
+        fx.pop(fr, c, y, t, at, 0.5, 0.82)
+        fx.sweep(fr, (64, y + 4, W - 64, y + c.height - 4), (t - at - 0.65) / 0.55)
+
+    counts = True       # 퀴즈 마무리처럼 items 와 cards 가 다른 장면은 False
+
     def frame(self, t: float, progress: float) -> Image.Image:
-        fr = self.bg.copy()
+        fr = self._base(t)
         n = len(self.cards)
         if self.hook:
-            _put(fr, self.q_big, 560, t, 0.0, 0.5)
+            # 첫 프레임부터 질문이 크게 보이고 내려앉는다 (넘기기 전에 읽을 거리가 있게)
+            fx.pop(fr, self.q_big, 560, t, 0.0, 0.35, 1.12)
             d = ImageDraw.Draw(fr)
-            w = int((W - 360) * ease((t - 0.4) / 0.8))
+            w = int((W - 360) * ease((t - 0.2) / 0.6))
             d.rounded_rectangle((180, 560 + self.q_big.height + 50, 180 + max(w, 8), 572 + self.q_big.height + 50),
                                 radius=6, fill=self.th["accent"])
+            ty = 560 + self.q_big.height + 130
             if self.teaser is not None:
-                _put(fr, self.teaser, 560 + self.q_big.height + 130, t, 0.0, 0.3, 40)
+                fx.pop(fr, self.teaser, ty, t, 0.3, 0.45)
+                fx.sweep(fr, (64, ty + 4, W - 64, ty + self.teaser.height - 4), ((t - 1.2) % 2.2) / 0.6)
+                ty += self.teaser.height + 30
+            if self.locator is not None and ty + self.locator[0].height < 1570:
+                base, lit = self.locator
+                fr.paste(base, ((W - base.width) // 2, ty), base)
+                k = 0.45 + 0.55 * abs(math.sin(2.6 * t + 0.8))       # 이번 구가 깜빡인다
+                lit = fx.faded(lit, k)
+                fr.paste(lit, ((W - lit.width) // 2, ty), lit)
+                fr.paste(self.attr, (0, ty + base.height + 4), self.attr)
         else:
             fr.paste(self.q_small, (0, 330), self.q_small)
-            shown = min(self.stage + 1, n)
             gap = 24
             total_h = sum(c.height for c in self.cards[:n]) + gap * (n - 1)
             y = 470 + max(0, (900 - total_h) // 2)
-            for i in range(shown):
+            top_y = y
+            for i in range(n):
                 c = self.cards[i]
                 if i == self.stage:          # 이번 장면에 새로 들어오는 카드
-                    _put(fr, c, y, t, 0.15, 0.45, 60)
+                    at = REVEAL_LAST if i == n - 1 else 0.12
+                    top_y = y
+                    self._entering(fr, i, y, t, at)
+                elif i > self.stage:
+                    fr.paste(self.ghosts[i], (0, y), self.ghosts[i])
+                elif self.stage < n - 1:      # 앞서 공개한 카드는 한 걸음 물러난다 (마지막 장면부터는 모두 밝게 비교)
+                    fr.paste(self.dim[i], (0, y), self.dim[i])
                 else:
                     fr.paste(c, (0, y), c)
                 y += c.height + gap
             if self.cta is not None:
-                _put(fr, self.cta, y + 20, t, 0.3)
+                fx.pop(fr, self.cta, y + 20 + int(8 * math.sin(4 * t)), t, 0.3)
+            if self.stage == n - 1:
+                fx.confetti(fr, t, REVEAL_LAST + 0.1, top_y, [self.th["accent"], "#ffffff", self.th["bar"]])
+                fr = fx.punch(fr, t, REVEAL_LAST, top_y)
         idx = max(i for i, at in enumerate(self.cap_at) if at <= t)
         cap = self.cap_sprites[idx]
-        _put(fr, cap, 1660 - cap.height // 2, t, self.cap_at[idx], 0.18, 18)
+        # 1위 공개 전에는 자막이 답을 먼저 말하지 않게 숨긴다
+        hold = REVEAL_LAST if self.stage == n - 1 and not self.hook else 0.0
+        if t >= hold:
+            fx.pop(fr, cap, 1660 - cap.height // 2, t, max(hold, self.cap_at[idx]), 0.25, 0.88)
         ImageDraw.Draw(fr).rectangle((0, 0, int(W * progress), 10), fill=self.th["accent"])
         return fr
 
@@ -838,11 +927,11 @@ class MapScene(CardScene):
             small = self.after.resize((self.mw // 2, self.mh // 2), Image.LANCZOS)   # 훅에도 지도 윤곽을 작게
             fr.alpha_composite(small, ((W - small.width) // 2, 1180))
             return fr.convert("RGB")
-        fr = self.bg.copy().convert("RGBA")
+        fr = self._base(t).convert("RGBA")
         fr.paste(self.q_small, (0, 330), self.q_small)
         n = len(self.cards)
         if self.stage < n:
-            _put(fr, self.cards[self.stage], 450, t, 0.1, 0.4, 40)
+            fx.pop(fr, self.cards[self.stage], 450, t, 0.1, 0.45, 0.82)
         else:
             _put(fr, self.cta, 480, t, 0.2)
         if self.before is not None:
@@ -870,6 +959,7 @@ class QuizScene(CardScene):
         super().__init__(f, stage, narration, seconds, theme, site_title)
         th, items, n = self.th, f["items"], len(f["items"])
         answers = [it for it in items if it.get("answer")]
+        self.counts = False
         # 마무리: 정답 카드 3장(단지명 + 가격 + 위치)
         self.cards = [self._card(dict(it, rank=f"{k}", sub=it["place"]), k == len(answers))
                       for k, it in enumerate(answers, 1)]
@@ -900,11 +990,19 @@ class QuizScene(CardScene):
             self.when = _sprite(it["sub"], font(40, False), th["muted"]) if it.get("answer") else None
             self.digits = {k: _sprite(str(k), font(150), th["accent"]) for k in (1, 2, 3)}
 
+    def events(self) -> list:
+        if not self.it or self.preview:
+            return [(0.0, "whoosh")]
+        if self.it.get("quiz"):
+            s = self.seconds - self.pause
+            return [(0.05, "whoosh")] + [(s + k, "pop") for k in range(int(self.pause))]
+        return [(0.0, "ding")]
+
     def frame(self, t: float, progress: float) -> Image.Image:
         if self.it is None:          # 훅·마무리는 카드 장면 그대로
             return super().frame(t, progress)
         th, it = self.th, self.it
-        fr = self.bg.copy()
+        fr = self._base(t)
         fr.paste(self.q_small, (0, 330), self.q_small)
         d = ImageDraw.Draw(fr)
         d.rounded_rectangle((60, 450, W - 60, 1500), radius=34, outline=th["grid"], width=2)
@@ -941,6 +1039,7 @@ class QuizScene(CardScene):
                 d.rounded_rectangle((x0, y1 + 24, x0 + max(26, int((x1 - x0) * frac)), y1 + 50), radius=13,
                                     fill=th["accent"])
         else:
+            fx.confetti(fr, t, 0.05, cy, [th["accent"], "#ffffff", th["bar"]], n=30)
             p = ease(t / 0.35)
             sp = self.price
             if p < 1:          # 작게 시작해 커지며 공개
@@ -960,6 +1059,55 @@ class QuizScene(CardScene):
         return fr
 
 
+def _drop(f: dict) -> int:
+    """지도·퀴즈는 아래쪽까지 글자가 있어 야경을 낮게 깐다."""
+    return 230 if f.get("map") or f.get("quiz") else 0
+
+
+def _locator(gu: str, th) -> tuple[Image.Image, Image.Image]:
+    """서울 지도에서 이번 구의 위치: (전체 윤곽, 이번 구만 칠한 층)."""
+    from .timelapse3d import shapes
+    sh, w, s = shapes(), 340, 2
+    xs = [x for r in sh.values() for x, _ in r]
+    ys = [y for r in sh.values() for _, y in r]
+    k = w / (max(xs) - min(xs)) * s
+    size = (w * s + 8, int((max(ys) - min(ys)) * k) + 8)
+    out = []
+    for only in (None, gu):
+        im = Image.new("RGBA", size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        for g, ring in sh.items():
+            if only and g != only:
+                continue
+            pts = [((x - min(xs)) * k + 4, (y - min(ys)) * k + 4) for x, y in ring]
+            d.polygon(pts, fill=_rgb(th["accent"]) + (255,) if only else (148, 163, 184, 110),
+                      outline=(255, 255, 255, 255) if only else (15, 23, 42, 255), width=4)
+        out.append(im.resize((size[0] // s, size[1] // s), Image.LANCZOS))
+    return out[0], out[1]
+
+
+def _backdrop(conn, f: dict, slug: str, theme: str, work: Path, total: float):
+    """움직이는 배경과 출처. 구별 편은 그 구의 사진, 서울 전체 주제는 절반은 무료 스톡 영상·절반은 직접 그린 야경.
+    지도·퀴즈는 화면이 복잡해 늘 야경. 자료를 못 받으면 야경으로 대신한다. (배경, 종류, 설명란 출처, 화면 출처)"""
+    th = THEMES[theme]
+    seed = int(hashlib.sha256(slug.encode()).hexdigest()[:8], 16)
+    try:
+        if not (f.get("map") or f.get("quiz")):
+            if f["topic"].startswith("gu_"):
+                path, short, full = assets.region_photo(conn, None, SEOUL[f["topic"][3:]][0], work)
+                im = load_photo(path, th)
+                if im is not None:
+                    return fx.PhotoBackdrop(im, total), "photo", full, short
+            elif seed % 2 == 0:
+                path, short, full = assets.stock_clip(conn, slug, work)
+                clip = load_clip(path)
+                if clip is not None:
+                    return fx.ClipBackdrop(clip), "clip", full, short
+    except Exception as e:      # 배경 때문에 영상 제작이 멈추지 않게
+        print(f"[curiosity] 배경 자료 건너뜀: {type(e).__name__}")
+    return fx.Skyline(_gradient(th), seed, th["accent"], _drop(f)), "skyline", None, None
+
+
 def scene_for(f: dict, *a):
     return (MapScene if f.get("map") else QuizScene if f.get("quiz") else CardScene)(f, *a)
 
@@ -970,6 +1118,7 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
     f = facts_for(conn, topic, end_ym)
     if not f:
         raise ValueError(f"{topic}: 자료 부족")
+    f["topic"] = topic
     site = cfg["site"]
     sc = script(f, f"{site['base_url']}/")
     slug = slug_for(topic, end_ym)
@@ -996,23 +1145,30 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
         if total > s["max_seconds"]:
             raise ValueError(f"영상 길이 {total:.1f}초 > {s['max_seconds']}초")
         segs, offset = [], 0.0
+        back, kind, credit, credit_short = _backdrop(conn, f, slug, theme, work, total)
         for i, (text, audio, secs) in enumerate(parts):
             scene = scene_for(f, i - 1, text, secs, theme, site["title"])
+            scene.backdrop, scene.t0 = back, offset
+            if credit_short:
+                ImageDraw.Draw(scene.bg).text((60, H - 110), credit_short[:60], font=font(26, False),
+                                              fill=THEMES[theme]["muted"])
             if i == 0:
                 scene.frame(secs - 0.1, 0.0).save(out_dir / f"{slug}.jpg", quality=90)
             seg = work / f"{i}.mp4"
-            render_scene(scene, audio, seg, offset, total)
+            render_scene(scene, audio, seg, offset, total, fx.sfx_track(scene.events(), secs, work / f"{i}.wav"))
             segs.append(seg)
             offset += secs
         render.concat(segs, out_dir / f"{slug}.mp4")
     finally:
+        if hasattr(locals().get("back"), "close"):
+            back.close()        # 배경 클립을 읽던 ffmpeg 를 끝내야 작업 폴더를 지울 수 있다
         shutil.rmtree(work, ignore_errors=True)
     ts = db.now_iso()
     conn.execute(
         """INSERT OR REPLACE INTO videos (slug, title, description, tags, seconds, status,
                created_at, updated_at, variant) VALUES (?, ?, ?, ?, ?, 'rendered', ?, ?, ?)""",
-        (slug, sc["title"], sc["description"], json.dumps(sc["tags"], ensure_ascii=False), round(total, 1), ts, ts,
-         json.dumps({"format": "curiosity", "topic": topic}, ensure_ascii=False)))
+        (slug, sc["title"], sc["description"] + (f"\n\n{credit}" if credit else ""), json.dumps(sc["tags"], ensure_ascii=False), round(total, 1), ts, ts,
+         json.dumps({"format": "curiosity", "topic": topic, "fx": "v2", "backdrop": kind}, ensure_ascii=False)))
     conn.commit()
     return slug
 
@@ -1086,7 +1242,7 @@ def main():
             print(t, json.dumps(f, ensure_ascii=False, indent=1) if f else "자료 부족")
         return
     if a.frames:
-        f = facts_for(conn, a.topic, end)
+        f = dict(facts_for(conn, a.topic, end), topic=a.topic)
         out = Path(a.out)
         out.mkdir(parents=True, exist_ok=True)
         for spec in a.frames.split(","):

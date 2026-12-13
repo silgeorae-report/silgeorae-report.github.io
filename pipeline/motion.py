@@ -358,14 +358,16 @@ def _cached(scene: Scene, key: str, make):
     return store[key]
 
 
-def render_scene(scene: Scene, audio: Path, out: Path, t_offset: float, total: float) -> None:
-    """장면 한 개를 프레임 단위로 그려 음성과 함께 mp4로 인코딩."""
+def render_scene(scene: Scene, audio: Path, out: Path, t_offset: float, total: float, sfx: Path | None = None) -> None:
+    """장면 한 개를 프레임 단위로 그려 음성(과 효과음 sfx)과 함께 mp4로 인코딩."""
     n = max(1, round(scene.seconds * FPS))
     proc = subprocess.Popen([
         FFMPEG, "-y", "-loglevel", "error",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-        "-i", str(audio),
-        "-filter_complex", "[0:v]format=yuv420p[v];[1:a]apad,aresample=44100[a]",
+        "-i", str(audio), *(["-i", str(sfx)] if sfx else []),
+        "-filter_complex", "[0:v]format=yuv420p[v];[1:a]aresample=44100,apad[a1];"
+                           "[2:a]apad[a2];[a1][a2]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]"
+        if sfx else "[0:v]format=yuv420p[v];[1:a]apad,aresample=44100[a]",
         "-map", "[v]", "-map", "[a]", "-t", f"{n / FPS:.3f}",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-r", str(FPS),
         "-c:a", "aac", "-b:a", "128k", "-ac", "2", str(out),

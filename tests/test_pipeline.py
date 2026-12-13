@@ -625,6 +625,40 @@ class DeadlineNoteTest(unittest.TestCase):
         self.assertNotIn("1", qa.NON_DATA.sub("", "전용면적 3.3㎡(1평)당"))
 
 
+class FxTest(unittest.TestCase):
+    """관점 특집 연출: 숫자 상승 중 모양 유지, 화면이 멈추지 않음, 답을 미리 보여 주지 않음, 효과음 크기."""
+
+    F = {"question": "몇 평?", "short": "몇 평?", "period": "2026년 8~10월", "topic": "money_area",
+         "items": [dict(rank="", label=x, value=f"전용 {v}평", sub="", say=f"{x} {v}평.", bar=b)
+                   for x, v, b in (("강남구", 8.1, .2), ("도봉구", 39.4, 1.0))]}
+
+    def test_count_value(self):
+        from pipeline import fx
+        self.assertEqual(fx.count_value("전용 8.1평", 1), "전용 8.1평")
+        self.assertEqual(fx.count_value("전용 8.0평", .5), "전용 4.0평")
+        self.assertEqual(fx.count_value("33억~39억", .5), "33억~39억")
+        self.assertEqual(fx.spring(1), 1.0)
+
+    def test_moves_and_hides_answer(self):
+        from PIL import ImageChops
+        from pipeline import curiosity as q
+        sc = q.scene_for(self.F, 1, "도봉구 39.4평.", 4.0, "midnight", "리포트")
+        self.assertIsNotNone(ImageChops.difference(sc.frame(2.6, .5), sc.frame(2.9, .5)).getbbox())
+        cap = (0, 1600, 1080, 1720)      # 1위 공개 전에는 자막 자리가 배경뿐
+        self.assertIsNone(ImageChops.difference(sc.frame(.3, .5).crop(cap), sc._base(.3).crop(cap)).getbbox())
+
+    def test_sfx_quieter_than_voice(self):
+        import wave
+        import numpy as np
+        from pipeline import fx
+        with tempfile.TemporaryDirectory() as td:
+            p = fx.sfx_track([(0, k) for k in fx.SFX], 2.0, Path(td) / "s.wav")
+            with wave.open(str(p)) as w:
+                a = np.frombuffer(w.readframes(w.getnframes()), "<i2")
+            self.assertTrue(0 < abs(a).max() <= 0.31 * 32767)
+            self.assertIsNone(fx.sfx_track([], 2.0, Path(td) / "n.wav"))
+
+
 if __name__ == "__main__":
     unittest.main()
 
