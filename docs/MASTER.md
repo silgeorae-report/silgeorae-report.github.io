@@ -66,8 +66,8 @@
 | `pipeline/write.py` | Claude CLI 호출, 글쓰기 지침(facts 정의), 2차 검수 프롬프트 |
 | `pipeline/qa.py` | 규칙 검사(근거 없는 숫자·금지어·마커), 플레이스홀더 채우기와 조사 자동 교정 |
 | `pipeline/generate.py` | 글 계획·생성. 지적을 피드백으로 최대 3회 작성. 지난달 구 리포트는 이번 달 `prev_month_min_day`(15)일부터 (월초엔 신고가 덜 들어옴) |
-| `pipeline/shorts.py`, `tts.py` | 숏츠 대본 검사·제작 흐름·음성(edge → gTTS) |
-| `pipeline/motion.py` (+`render.py` 공용 글꼴·합치기) | 모션 인포그래픽 렌더러: 카운트업, 막대·선·순위 애니메이션, 구절 자막, 진행 막대, 테마 |
+| `pipeline/shorts.py`, `tts.py` | 숏츠 대본 검사·제작 흐름·음성(edge → gTTS). `tts.cue_times`가 낱말 시각으로 자막을 말소리에 맞춤(없으면 글자 수 비례) |
+| `pipeline/motion.py` (+`render.py` 공용 글꼴·합치기·음량 -14 LUFS 맞춤) | 모션 인포그래픽 렌더러: 카운트업, 막대·선·순위 애니메이션, 구절 자막, 진행 막대, 테마 |
 | `pipeline/fx.py` | 관점 특집 연출: 튀어 오르는 등장·숫자/막대 상승·1위 공개 효과, 움직이는 배경(직접 그린 야경·스톡 영상·구 사진), 합성 효과음 |
 | `pipeline/plan.py` | 같은 축척 평면 그림('10억으로 몇 평' 편, `PlanScene`): 면적만 자료, 방 배치는 예시로 표시 |
 | `pipeline/curiosity.py` | 관점(호기심) 특집 숏폼 — 매일 1편, 구별 편과 번갈아(10억으로 몇 평·같은 집 가격 차이·1층 가격·1억으로 살 수 있는 아파트·예산별 국민평형 지도·가장 비싼/싼 동네 TOP 5·국민평형 구별 가격·최고가 거래 TOP 5). 예산 지도는 `MapScene`(구 경계 지도를 구간마다 칠함). Claude 없이 DB 계산값만 고정 틀에 넣음, `[shorts] curiosity_every_days`(2일) 간격으로 한 편씩, 주제는 안 만든 것 → 가장 오래전에 만든 것 순(`topic_order`, 달이 바뀌어도 반복 없음). 기획·후보는 `docs/CONTENT_PLAN.md`. 일괄 매각(같은 단지·같은 날 직거래 5건 이상) 제외 |
@@ -77,7 +77,7 @@
 | `pipeline/metrics.py`, `learn.py` | 성과 수집, 실험 가중치·교훈 갱신 (`data/playbook.json`) |
 | `docs/RESEARCH.md` | 주간 탐색 기록과 구현 대기열 |
 | `pipeline/youtube.py` | YouTube Data API 업로드 (공개) |
-| `pipeline/instagram.py` | 릴스 게시 (시스템 사용자 토큰=graph.facebook.com / IG 토큰=graph.instagram.com) |
+| `pipeline/instagram.py` | 릴스 게시, 합성 음성이라 AI 표시(`is_ai_generated`)를 항상 켬 (시스템 사용자 토큰=graph.facebook.com / IG 토큰=graph.instagram.com) |
 | `pipeline/site.py` | 정적 사이트 빌드, sitemap, media 복사 (최근 `carry_media_days`일 영상은 배포된 사이트에서 받아 재배포 때도 유지) |
 | `pipeline/run.py` | 명령 진입점 (`all`, `instagram` 등), 비밀값 마스킹 |
 | `scripts/tiktok_prepare.py` | TikTok 업로드 대기열/기록 (`--done <slug>`) |
