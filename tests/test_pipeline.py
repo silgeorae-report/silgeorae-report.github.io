@@ -647,6 +647,26 @@ class FxTest(unittest.TestCase):
         cap = (0, 1600, 1080, 1720)      # 1위 공개 전에는 자막 자리가 배경뿐
         self.assertIsNone(ImageChops.difference(sc.frame(.3, .5).crop(cap), sc._base(.3).crop(cap)).getbbox())
 
+    def test_plan_same_scale(self):
+        """평면 그림의 픽셀 면적 비율 = 실제 평수 비율, 1위 공개 전에는 이번 구의 평면이 나오지 않음."""
+        from PIL import ImageChops
+        from pipeline import curiosity as q, plan
+        k = plan.scale_for(39.4, 900, 700)
+        (w0, h0), (w1, h1) = plan.size_px(8.1, k), plan.size_px(39.4, k)
+        self.assertAlmostEqual(w1 * h1 / (w0 * h0), 39.4 / 8.1, delta=0.05)
+        self.assertTrue(w1 <= 901 and h1 <= 701)
+        for p in (5, 8.1, 15, 25, 39.4, 60):
+            self.assertEqual(plan.draw_plan(p, 60).size, plan.size_px(p, 60))
+        f = dict(self.F, items=[dict(it, plan={"pyeong": v, "ref": r, "ref_name": "강남구", "max": 39.4, "prev": r})
+                                for it, v, r in zip(self.F["items"], (8.1, 39.4), (None, 8.1))])
+        kinds = [type(q.scene_for(f, s, "자막", 4.0, "midnight", "리포트")).__name__ for s in (-1, 0, 1, 2)]
+        self.assertEqual(kinds, ["PlanScene"] * 3 + ["CardScene"])
+        sc = q.scene_for(f, 1, "도봉구 39.4평.", 4.0, "midnight", "리포트")
+        far = (sc.ox + sc.plan.width - 200, sc.oy - 200, sc.ox + sc.plan.width, sc.oy)
+        a, b = sc.frame(.2, .5).crop(far), sc.frame(3.0, .5).crop(far)
+        self.assertIsNone(ImageChops.difference(a, sc.frame(.4, .5).crop(far)).getbbox())
+        self.assertIsNotNone(ImageChops.difference(a, b).getbbox())
+
     def test_sfx_quieter_than_voice(self):
         import wave
         import numpy as np

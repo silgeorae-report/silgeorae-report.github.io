@@ -23,7 +23,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from . import assets, fx
+from . import assets, fx, plan
 from .analyze import PYEONG, prev_ym, won
 from .motion import FPS, THEMES, _chunks, _gradient, _put, _sprite, ease, load_clip, load_photo, render_scene
 from .regions import METRO, SEOUL
@@ -50,6 +50,7 @@ QUIZ_MIN_TRADES = 10          # 가격 퀴즈 후보: 3개월 거래가 이만�
 REVEAL_LAST = 0.55            # 마지막(1위) 카드 공개까지 뜸 들이는 시간(초)
 QUIZ_PAUSE = 3.0              # 가격 퀴즈 문제 장면 끝의 카운트다운(초, 내레이션 없음)
 NATION_TOPICS = {"outside_seoul_dong", "metro_dong"}   # data/nation_dong.json (pipeline/nation.py) 이 필요한 주제
+PLAN_NOTE = "영상 속 평면 그림은 면적만 같은 축척으로 맞춘 것이고, 방 배치는 예시입니다."
 NUM = re.compile(r"\d+(?:[.,]\d+)*")
 
 
@@ -144,6 +145,8 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
         pick = [ranked[round(n * k / 4)] for k in range(5)]
         ratio = f"{pick[-1][0] / pick[0][0]:.1f}배"
         items = [{"rank": "", "label": g, "value": f"전용 {a:.1f}평", "sub": "", "bar": a / pick[-1][0],
+                  "plan": {"pyeong": a, "ref": pick[0][0] if i else None, "ref_name": pick[0][1], "max": pick[-1][0],
+                           "prev": pick[i - 1][0] if i else None},
                   "say": (f"{g}에서는 전용 {a:.1f}평." if i == 0 else f"{g} {a:.1f}평." if i < 4 else
                           f"{g}는 {a:.1f}평. 같은 돈인데 크기가 {ratio} 차이입니다.")} for i, (a, g) in enumerate(pick)]
         items[-1]["sub"] = f"가장 작은 곳의 {ratio}"
@@ -156,7 +159,7 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
             tags=["10억아파트", "내집마련", "서울아파트", "실거래가", "부동산"],
             desc=(f"{period} 서울 아파트 매매 실거래의 구별 전용면적 평당 중간값으로 10억을 나눠 본 크기입니다. "
                   f"{pick[0][1]} 전용 {pick[0][0]:.1f}평, {pick[-1][1]} 전용 {pick[-1][0]:.1f}평으로 {ratio} 차이입니다. "
-                  "공급면적이 아닌 전용면적 기준이고, 단지마다 가격은 다릅니다."))
+                  "공급면적이 아닌 전용면적 기준이고, 단지마다 가격은 다릅니다. " + PLAN_NOTE))
 
     if topic == "same_home_gap":
         pick = _gaps(rows)[:5]
@@ -227,6 +230,7 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
         a, seoul, x, med = _pyeong_for(mine), _pyeong_for(rows), gaps[0], statistics.median(std)
         items = [
             {"rank": "", "label": f"{gu}에서 10억이면", "value": f"전용 {a:.1f}평", "sub": f"서울 보통 {seoul:.1f}평",
+             "plan": {"pyeong": a, "ref": seoul, "ref_name": "서울 보통", "max": max(a, seoul), "prev": None},
              "say": f"{gu}에서 10억이면 전용 {a:.1f}평. 서울 보통은 {seoul:.1f}평입니다."},
             {"rank": "", "label": "국민평형 84㎡ 보통 가격", "value": won(med), "sub": f"거래 {len(std):,}건",
              "say": f"국민평형 84㎡는 보통 {won(med)}에 거래됐습니다."},
@@ -243,7 +247,7 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
             tags=[f"{gu}아파트", "10억아파트", "국민평형", "실거래가", "내집마련"],
             desc=(f"{period} {gu} 아파트 매매 실거래의 전용면적 평당 중간값으로 10억을 나누면 전용 {a:.1f}평입니다"
                   f"(서울 전체 {seoul:.1f}평). 국민평형 84㎡(전용 80~86㎡) 가격 중간값은 {won(med)}입니다. "
-                  "공급면적이 아닌 전용면적 기준이고, 같은 평수의 가격 차이는 계약 시기·층·내부 상태 때문일 수 있습니다."))
+                  "공급면적이 아닌 전용면적 기준이고, 같은 평수의 가격 차이는 계약 시기·층·내부 상태 때문일 수 있습니다. " + PLAN_NOTE))
 
     if topic.startswith("budget_") and topic[7:].isdigit():
         eok = int(topic.split("_")[1])
@@ -805,10 +809,14 @@ class CardScene:
             if self.stage == n - 1:
                 fx.confetti(fr, t, REVEAL_LAST + 0.1, top_y, [self.th["accent"], "#ffffff", self.th["bar"]])
                 fr = fx.punch(fr, t, REVEAL_LAST, top_y)
+        return self._finish(fr, t, progress)
+
+    def _finish(self, fr, t: float, progress: float) -> Image.Image:
+        """자막과 진행 막대."""
         idx = max(i for i, at in enumerate(self.cap_at) if at <= t)
         cap = self.cap_sprites[idx]
         # 1위 공개 전에는 자막이 답을 먼저 말하지 않게 숨긴다
-        hold = REVEAL_LAST if self.stage == n - 1 and not self.hook else 0.0
+        hold = REVEAL_LAST if self.stage == len(self.cards) - 1 and not self.hook else 0.0
         if t >= hold:
             fx.pop(fr, cap, 1660 - cap.height // 2, t, max(hold, self.cap_at[idx]), 0.25, 0.88)
         ImageDraw.Draw(fr).rectangle((0, 0, int(W * progress), 10), fill=self.th["accent"])
@@ -1059,9 +1067,110 @@ class QuizScene(CardScene):
         return fr
 
 
+class PlanScene(CardScene):
+    """같은 축척 평면 비교: 이번 구의 평면이 앞 구의 크기에서 실제 비율만큼 커지고, 기준 크기는 점선으로 남는다.
+    훅에서는 가장 작은 평면과 가장 큰 평면을 이름 없이 나란히 보여 준다. 마무리는 막대 카드(CardScene)."""
+    BOX = (60, 650, W - 60, 1500)       # 1m 눈금 바탕
+    PAD = 34
+
+    def __init__(self, f: dict, stage: int, narration: str, seconds: float, theme: str, site_title: str):
+        super().__init__(f, stage, narration, seconds, theme, site_title)
+        th = self.th
+        if self.hook:
+            small, big = f["items"][0]["plan"]["pyeong"], f["items"][-1]["plan"]["pyeong"]
+            top = 560 + self.q_big.height + 130 + (self.teaser.height + 40 if self.teaser is not None else 0)
+            k = plan.scale_for(big, 570, min(400, 1560 - top))
+            self.pair = [plan.draw_plan(p, k, False) for p in (small, big)]
+            self.pair_y = top
+            return
+        self.p = p = f["items"][stage]["plan"]
+        x0, y0, x1, y1 = self.BOX
+        self.k = k = plan.scale_for(p["max"], x1 - x0 - 2 * self.PAD, y1 - y0 - 2 * self.PAD - 46)
+        mw, mh = plan.size_px(p["max"], k)
+        self.ox, self.oy = (W - mw) // 2, y1 - self.PAD      # 모든 평면의 왼쪽 아래 모서리
+        self.plan = plan.draw_plan(p["pyeong"], k)
+        self.before = fx.faded(plan.draw_plan(p["prev"], k), 0.75) if p["prev"] else None
+        self.panel = panel = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(panel)
+        d.rounded_rectangle(self.BOX, radius=30, fill=th["top"] + (225,), outline=th["grid"], width=2)
+        g = self.ox - math.floor((self.ox - x0 - 4) / k) * k
+        while g < x1 - 4:
+            d.line((g, y0 + 4, g, y1 - 4), fill=(148, 163, 184, 45), width=1)
+            g += k
+        g = self.oy + math.floor((y1 - 4 - self.oy) / k) * k
+        while g > y0 + 4:
+            d.line((x0 + 4, g, x1 - 4, g), fill=(148, 163, 184, 45), width=1)
+            g -= k
+        if p["pyeong"] < p["max"] and p["max"] != p["ref"]:          # 마지막에 나올 가장 큰 평면 자리
+            plan.dashed(d, (self.ox, self.oy - mh, self.ox + mw, self.oy), _rgb(th["muted"]) + (130,), 3)
+            d.text((self.ox + mw - 50, self.oy - mh + 60), "?", font=font(72), fill=_rgb(th["muted"]) + (190,), anchor="mm")
+        self.ref = None
+        if p["ref"]:
+            self.ref = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            d = ImageDraw.Draw(self.ref)
+            rw, rh = plan.size_px(p["ref"], k)
+            inside = p["ref"] < 0.6 * p["pyeong"] and p["ref_name"] != "서울 보통"   # 비슷한 크기를 덮으면 이번 구가 안 보인다
+            box = (self.ox, self.oy - rh, self.ox + rw, self.oy)
+            if inside:
+                d.rectangle(box, fill=(8, 12, 24, 150))
+            plan.dashed(d, box, "#fb7185", 7)
+            txt, lf = f"{p['ref_name']} {p['ref']:.1f}평", font(38)
+            tw = d.textlength(txt, font=lf) + 28
+            # 안쪽 기준은 그 칸 가운데, 바깥쪽 기준은 점선 위 오른쪽 끝에 이름표
+            lx = self.ox + rw / 2 if inside else min(self.ox + rw - tw / 2, x1 - tw / 2 - 12)
+            ly = self.oy - rh / 2 if inside else self.oy - rh
+            d.rounded_rectangle((lx - tw / 2, ly - 30, lx + tw / 2, ly + 30), radius=14, fill="#be123c")
+            d.text((lx, ly), txt, font=lf, fill="#ffffff", anchor="mm")
+        self.note = _sprite("눈금 한 칸 1m · 침대 크기는 모두 같음 · 방 배치는 예시", font(30, False), th["muted"])
+
+    def frame(self, t: float, progress: float) -> Image.Image:
+        if self.hook:
+            fr = super().frame(t, progress)
+            a, b = self.pair
+            x, base = (W - a.width - b.width - 60) // 2, self.pair_y + b.height
+            for im, x0, at in ((a, x, 0.45), (b, x + a.width + 60, 0.7)):
+                p = fx.clamp((t - at) / 0.4)
+                if p > 0:                       # 바닥에서 솟아오른다
+                    h = max(1, min(im.height, int(im.height * ease(p))))
+                    part = im.crop((0, im.height - h, im.width, im.height))
+                    fr.paste(part, (x0, base - h), part)
+            return fr
+        n, i = len(self.cards), self.stage
+        at = REVEAL_LAST if i == n - 1 else 0.12
+        fr = self._base(t)
+        fr.paste(self.q_small, (0, 330), self.q_small)
+        self._entering(fr, i, 460, t, at)
+        fr.paste(self.panel, (0, 0), self.panel)
+        w1, h1 = self.plan.size
+        if t < at:
+            if self.before is not None:
+                fr.paste(self.before, (self.ox, self.oy - self.before.height), self.before)
+        else:
+            s0 = self.before.width / w1 if self.before is not None else 0.25
+            s = s0 + (1 - s0) * ease((t - at) / 0.8)
+            w, h = round(w1 * s), round(h1 * s)
+            # 가구가 늘어나 보이지 않게, 벽이 밀려나며 실제 축척의 평면이 드러난다
+            part = self.plan.crop((0, h1 - h, w, h1))
+            fr.paste(part, (self.ox, self.oy - h), part)
+            if s < 1:
+                ImageDraw.Draw(fr).rectangle((self.ox, self.oy - h, self.ox + w, self.oy), outline="#ffffff", width=8)
+            elif t < at + 1.5:
+                fx.sweep(fr, (self.ox, self.oy - h1, self.ox + w1, self.oy), (t - at - 0.85) / 0.6)
+        if self.ref is not None:
+            k = fx.clamp((t - at - 0.7) / 0.3)
+            if k > 0:
+                ref = self.ref if k >= 1 else fx.faded(self.ref, k)
+                fr.paste(ref, (0, 0), ref)
+        fr.paste(self.note, (0, self.BOX[3] + 12), self.note)
+        if i == n - 1:
+            fx.confetti(fr, t, at + 0.1, 560, [self.th["accent"], "#ffffff", self.th["bar"]])
+            fr = fx.punch(fr, t, at, 1000)
+        return self._finish(fr, t, progress)
+
+
 def _drop(f: dict) -> int:
     """지도·퀴즈는 아래쪽까지 글자가 있어 야경을 낮게 깐다."""
-    return 230 if f.get("map") or f.get("quiz") else 0
+    return 230 if f.get("map") or f.get("quiz") or any(it.get("plan") for it in f["items"]) else 0
 
 
 def _locator(gu: str, th) -> tuple[Image.Image, Image.Image]:
@@ -1108,8 +1217,12 @@ def _backdrop(conn, f: dict, slug: str, theme: str, work: Path, total: float):
     return fx.Skyline(_gradient(th), seed, th["accent"], _drop(f)), "skyline", None, None
 
 
-def scene_for(f: dict, *a):
-    return (MapScene if f.get("map") else QuizScene if f.get("quiz") else CardScene)(f, *a)
+def scene_for(f: dict, stage: int, *a):
+    items = f["items"]
+    planned = (all(it.get("plan") for it in items) if stage < 0       # 구별 편의 훅은 위치 지도를 쓴다
+               else stage < len(items) and bool(items[stage].get("plan")))
+    cls = MapScene if f.get("map") else QuizScene if f.get("quiz") else PlanScene if planned else CardScene
+    return cls(f, stage, *a)
 
 
 def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
@@ -1168,7 +1281,8 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
         """INSERT OR REPLACE INTO videos (slug, title, description, tags, seconds, status,
                created_at, updated_at, variant) VALUES (?, ?, ?, ?, ?, 'rendered', ?, ?, ?)""",
         (slug, sc["title"], sc["description"] + (f"\n\n{credit}" if credit else ""), json.dumps(sc["tags"], ensure_ascii=False), round(total, 1), ts, ts,
-         json.dumps({"format": "curiosity", "topic": topic, "fx": "v2", "backdrop": kind}, ensure_ascii=False)))
+         json.dumps({"format": "curiosity", "topic": topic, "fx": "v2", "backdrop": kind,
+                     "plan": any(it.get("plan") for it in f["items"])}, ensure_ascii=False)))
     conn.commit()
     return slug
 

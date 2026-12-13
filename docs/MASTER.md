@@ -69,6 +69,7 @@
 | `pipeline/shorts.py`, `tts.py` | 숏츠 대본 검사·제작 흐름·음성(edge → gTTS) |
 | `pipeline/motion.py` (+`render.py` 공용 글꼴·합치기) | 모션 인포그래픽 렌더러: 카운트업, 막대·선·순위 애니메이션, 구절 자막, 진행 막대, 테마 |
 | `pipeline/fx.py` | 관점 특집 연출: 튀어 오르는 등장·숫자/막대 상승·1위 공개 효과, 움직이는 배경(직접 그린 야경·스톡 영상·구 사진), 합성 효과음 |
+| `pipeline/plan.py` | 같은 축척 평면 그림('10억으로 몇 평' 편, `PlanScene`): 면적만 자료, 방 배치는 예시로 표시 |
 | `pipeline/curiosity.py` | 관점(호기심) 특집 숏폼 — 매일 1편, 구별 편과 번갈아(10억으로 몇 평·같은 집 가격 차이·1층 가격·1억으로 살 수 있는 아파트·예산별 국민평형 지도·가장 비싼/싼 동네 TOP 5·국민평형 구별 가격·최고가 거래 TOP 5). 예산 지도는 `MapScene`(구 경계 지도를 구간마다 칠함). Claude 없이 DB 계산값만 고정 틀에 넣음, `[shorts] curiosity_every_days`(2일) 간격으로 한 편씩, 주제는 안 만든 것 → 가장 오래전에 만든 것 순(`topic_order`, 달이 바뀌어도 반복 없음). 기획·후보는 `docs/CONTENT_PLAN.md`. 일괄 매각(같은 단지·같은 날 직거래 5건 이상) 제외 |
 | `pipeline/nation.py` | 서울 밖 99개 시군구(경기·인천·광역시·세종) 특집용 수집 → `data/nation_dong.json` 동별 평당 중위가. 기간이 바뀌는 달에 한 번(약 300회 호출) |
 | `pipeline/timelapse3d.py` | 서울 25개 구 3D 타임랩스(구별 평당 중위가 12개월). 실제 구 경계(`data/seoul_gu_osm.json`, OpenStreetMap ODbL)를 높이만큼 세우고, 격자 칸 단위로 앞뒤를 정해 직접 등각 투영. `python -m pipeline.timelapse3d --out out/seoul_3d.mp4`. 매달 한 번 `produce_monthly`가 숏츠로 만들어 게시 흐름에 넣음 (`[shorts] timelapse_monthly`) |
