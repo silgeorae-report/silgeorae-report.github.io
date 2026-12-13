@@ -595,6 +595,9 @@ def check(f: dict, sc: dict, banned=()) -> list[str]:
 
 # ---------------------------------------------------------------- 화면
 
+SCREEN_SOURCE = "자료: 국토교통부 실거래가 공개시스템"
+
+
 class CardScene:
     """질문 제목 + 카드 목록. stage=-1 은 훅(질문만), 0..n-1 은 그 카드까지 표시(마지막 카드가 들어옴), n 은 마무리."""
 
@@ -615,6 +618,8 @@ class CardScene:
             ps -= 2
         d.text(((W - d.textlength(per, font=font(ps, False))) / 2, 240 + (40 - ps) / 2), per,
                font=font(ps, False), fill=th["muted"])
+        sf = font(26, False)        # 화면에도 자료 출처 (설명란에만 있던 것, 12-14)
+        d.text(((W - d.textlength(SCREEN_SOURCE, font=sf)) / 2, 294), SCREEN_SOURCE, font=sf, fill=th["muted"])
         n = len(f["items"])
         self.hook = stage < 0
         self.attr = _sprite(MAP_ATTRIBUTION, font(26, False), th["muted"])
@@ -627,7 +632,7 @@ class CardScene:
         if self.hook and f.get("teaser"):
             # 주제가 직접 정한 미리보기 카드(12-12 처음 보는 사람 검사 국민평형 84㎡ 클릭 2 — '답의 단서가 없다,
             # 가격 차이 배수를 크게, 구 이름은 가려서')
-            self.teaser = self._card(f["teaser"], True)
+            self.teaser = self._card(f["teaser"], True, big=True)
         else:
             self.teaser = (self._card(dict(top, label="??? 어디일까요"), True)
                            if self.hook and top and top.get("rank") and top.get("value") else None)
@@ -678,9 +683,15 @@ class CardScene:
             return [(0.0, "rise"), (REVEAL_LAST, "ding"), (REVEAL_LAST, "whoosh")]
         return [(0.05, "whoosh"), (0.2, "pop")] + ticks
 
-    def _card(self, it: dict, last: bool) -> Image.Image:
+    def _card(self, it: dict, last: bool, big: bool = False) -> Image.Image:
         th = self.th
         h = 170 if it["sub"] else 130
+        # 첫 화면 미리보기의 값은 크게 (12-14 처음 보는 사람 검사: '제일 센 미끼인 8.1평이 작은 글씨로 구석에 묻힌다')
+        vs = 44
+        if big and not it["sub"]:
+            pr = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+            room = W - 120 - 34 - 40 - 30 - pr.textlength(it["label"], font=font(50))
+            vs = next((s for s in range(76, 44, -4) if pr.textlength(it["value"], font=font(s)) <= room), 44)
         sub_below = False
         if it["sub"] and len(self.f["items"]) <= 4:   # 5장(TOP 5)은 화면 높이가 모자라 그대로 줄임표
             # 값 옆에 설명이 다 들어가지 않으면 '…'로 자르지 말고 값 아래 줄에 쓴다
@@ -710,7 +721,7 @@ class CardScene:
         while d.textlength(label, font=lf) > W - 120 - x - 40 and len(label) > 4:
             label = label[:-2] + "…"
         d.text((x, 30), label, font=lf, fill=th["text"])
-        vf = font(44)
+        vf = font(vs)
         val = it["value"]
         if it["sub"]:
             d.text((x, 98), val, font=vf, fill=th["accent"])
@@ -725,7 +736,7 @@ class CardScene:
             if vx < W - 300:
                 d.text((vx, sy), sub, font=sf, fill=th["muted"])
         else:
-            d.text((W - 160 - d.textlength(val, font=vf), 36), val, font=vf, fill=th["accent"])
+            d.text((W - 160 - d.textlength(val, font=vf), 36 - round((vs - 44) * 0.72)), val, font=vf, fill=th["accent"])
         full = Image.new("RGBA", (W, h), (0, 0, 0, 0))     # _put 은 x=0 에 붙이므로 화면 폭으로 맞춘다
         full.paste(img, (60, 0), img)
         return full
@@ -775,7 +786,7 @@ class CardScene:
                                 radius=6, fill=self.th["accent"])
             ty = 560 + self.q_big.height + 130
             if self.teaser is not None:
-                fx.pop(fr, self.teaser, ty, t, 0.3, 0.45)
+                fx.pop(fr, self.teaser, ty, t, 0.0, 0.35, 1.06)
                 fx.sweep(fr, (64, ty + 4, W - 64, ty + self.teaser.height - 4), ((t - 1.2) % 2.2) / 0.6)
                 ty += self.teaser.height + 30
             if self.locator is not None and ty + self.locator[0].height < 1570:
@@ -1080,7 +1091,11 @@ class PlanScene(CardScene):
             small, big = f["items"][0]["plan"]["pyeong"], f["items"][-1]["plan"]["pyeong"]
             top = 560 + self.q_big.height + 130 + (self.teaser.height + 40 if self.teaser is not None else 0)
             k = plan.scale_for(big, 570, min(400, 1560 - top))
-            self.pair = [plan.draw_plan(p, k, False) for p in (small, big)]
+            a, b = [plan.draw_plan(p, k, False) for p in (small, big)]
+            self.pair = Image.new("RGBA", (W, b.height), (0, 0, 0, 0))
+            x = (W - a.width - b.width - 60) // 2
+            self.pair.paste(a, (x, b.height - a.height), a)
+            self.pair.paste(b, (x + a.width + 60, 0), b)
             self.pair_y = top
             return
         self.p = p = f["items"][stage]["plan"]
@@ -1126,14 +1141,9 @@ class PlanScene(CardScene):
     def frame(self, t: float, progress: float) -> Image.Image:
         if self.hook:
             fr = super().frame(t, progress)
-            a, b = self.pair
-            x, base = (W - a.width - b.width - 60) // 2, self.pair_y + b.height
-            for im, x0, at in ((a, x, 0.45), (b, x + a.width + 60, 0.7)):
-                p = fx.clamp((t - at) / 0.4)
-                if p > 0:                       # 바닥에서 솟아오른다
-                    h = max(1, min(im.height, int(im.height * ease(p))))
-                    part = im.crop((0, im.height - h, im.width, im.height))
-                    fr.paste(part, (x0, base - h), part)
+            # 첫 프레임부터 두 평면이 온전히 보이고 제목과 함께 내려앉는다. 바닥에서 솟아오르게 했더니 0.5초 화면에
+            # 잘린 조각만 남아 오류처럼 보였다 (12-14 처음 보는 사람 검사)
+            fx.pop(fr, self.pair, self.pair_y, t, 0.0, 0.35, 1.12)
             return fr
         n, i = len(self.cards), self.stage
         at = REVEAL_LAST if i == n - 1 else 0.12
