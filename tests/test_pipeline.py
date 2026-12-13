@@ -238,8 +238,11 @@ class InstagramBusinessTest(unittest.TestCase):
         def resp(data):
             return mock.Mock(status_code=200, json=mock.Mock(return_value=data))
 
+        bodies = []
+
         def post(url, **k):
             calls.append(url)
+            bodies.append(k["data"])
             return resp({"id": "C1"} if url.endswith("/media") else {"id": "M9"})
 
         def get(url, **k):
@@ -254,6 +257,7 @@ class InstagramBusinessTest(unittest.TestCase):
             self.assertEqual(instagram.publish_reel("https://x/v.mp4", "cap"), "M9")
         self.assertTrue(all(u.startswith("https://graph.facebook.com/") for u in calls))
         self.assertIn("https://graph.facebook.com/1784/media", calls)
+        self.assertEqual(bodies[0]["is_ai_generated"], "true")      # 합성 음성 표시 (Meta 2026-12-02 규정)
 
     def test_token_bom_and_newline_are_removed(self):
         from pipeline import instagram
@@ -931,6 +935,49 @@ class TikTokPriorityTest(unittest.TestCase):
                          ["seoul-3d-202610", "seoul-mapo-2026-09", "seoul-gangnam-2026-09"])
         # 12-11부터 TikTok에는 특집만 (구 리포트는 TIKTOK_REGIONAL=True일 때만)
         self.assertEqual([r["slug"] for r in rows if t._eligible(r)], ["seoul-3d-202610"])
+
+
+class CaptionCueTest(unittest.TestCase):
+    def test_cue_times_follow_words(self):
+        import json
+        from pipeline import tts
+        from pipeline.curiosity import _spoken
+        with tempfile.TemporaryDirectory() as tmp:
+            audio = Path(tmp) / "0.mp3"
+            caps = ["강남구는 8.1평,", "전용 26.8㎡입니다.", "8~10월 기준."]
+            self.assertIsNone(tts.cue_times(caps, audio))                       # 낱말 시각 없음 → 글자 수 비례 유지
+            marks = [[0.1, 0.7, "강남구는"], [0.8, 1.0, "8.1평"], [2.0, 0.4, "전용"], [2.4, 1.9, "26.8제곱미터입니다"],
+                     [5.0, 1.4, "8월부터 10월"], [6.5, 0.4, "기준"]]
+            tts._marks_file(audio).write_text(json.dumps(marks, ensure_ascii=False), encoding="utf-8")
+            self.assertEqual(tts.cue_times(caps, audio, _spoken), [0.0, 2.0, 5.0])
+            odd = [[0.1, 0.27, "문"], [0.37, 0.59, "제 1. 도"], [1.14, 0.47, "1. 도봉구"], [1.62, 0.34, "한양"],
+                   [1.97, 0.23, "2"], [2.35, 0.97, "35제곱미터"], [3.34, 0.8, "13층"]]       # 실제 응답: 낱말이 겹쳐 옴
+            caps2 = ["문제 1. 도봉구 한양2,", "35㎡ 13층"]
+            tts._marks_file(audio).write_text(json.dumps(odd, ensure_ascii=False), encoding="utf-8")
+            self.assertEqual(tts.cue_times(caps2, audio, _spoken), [0.0, 2.35])
+            self.assertIsNone(tts.cue_times(["다른 글"], audio))                # 글이 다르면 쓰지 않는다
+            tts.speak("시험", audio, "silent", "")
+            self.assertFalse(tts._marks_file(audio).exists())                   # 다른 음성에 옛 시각을 쓰지 않는다
+
+    def test_short_tail_joins_previous_caption(self):
+        from pipeline.motion import _chunks
+        self.assertEqual(_chunks("문제 1. 도봉구 한양2, 35㎡ 13층, 1988년 준공.", 16), ["문제 1. 도봉구 한양2,", "35㎡ 13층, 1988년 준공."])
+
+    def test_level_raises_quiet_audio(self):
+        import subprocess
+        from pipeline import render
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, src in (("tone", "sine=f=440:d=4"), ("mute", "anullsrc=r=44100:cl=mono")):
+                out = Path(tmp) / f"{name}.mp4"
+                subprocess.run([render.FFMPEG, "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=s=64x64:d=4",
+                                "-f", "lavfi", "-i", src, "-t", "4", "-pix_fmt", "yuv420p", str(out)], check=True)
+                render.level(out)
+                got = render.loudness(out)
+                if name == "mute":
+                    self.assertIsNone(got)
+                else:
+                    self.assertAlmostEqual(got[0], render.LOUDNESS, delta=1.0)
+                    self.assertLess(got[1], -0.9)
 
 
 class BuildYearTest(unittest.TestCase):

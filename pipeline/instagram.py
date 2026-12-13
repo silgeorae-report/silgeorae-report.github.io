@@ -108,9 +108,11 @@ def publish_reel(video_url: str, caption: str, wait_seconds: int = 600) -> str:
             raise InstagramError(f"계정 조회 실패: {_err(me)}")
         ig_id = me.json()["user_id"]
 
-    c = requests.post(f"{graph}/{ig_id}/media", timeout=60, data={
-        "media_type": "REELS", "video_url": video_url, "caption": caption[:2200],
-        "share_to_feed": "true", "access_token": tok})
+    # is_ai_generated: 내레이션이 사람 목소리처럼 들리는 합성 음성이라 Meta의 AI 표시 대상이다. 2026-12-02부터
+    # 표시가 없으면 탐색·릴스 추천에서 빠진다(표시 자체는 불이익 없음). 게시할 때만 넣을 수 있고 나중에 고칠 수 없다.
+    body = {"media_type": "REELS", "video_url": video_url, "caption": caption[:2200],
+            "share_to_feed": "true", "is_ai_generated": "true", "access_token": tok}
+    c = requests.post(f"{graph}/{ig_id}/media", timeout=60, data=body)
     if c.status_code != 200:
         raise InstagramError(f"컨테이너 생성 실패: {_err(c)} (토큰 {_shape(tok)})")
     cid = c.json()["id"]
@@ -131,7 +133,19 @@ def publish_reel(video_url: str, caption: str, wait_seconds: int = 600) -> str:
                       data={"creation_id": cid, "access_token": tok})
     if p.status_code != 200:
         raise InstagramError(f"게시 실패: {_err(p)}")
-    return p.json()["id"]
+    mid = p.json()["id"]
+    _log_ai_label(graph, mid, tok)
+    return mid
+
+
+def _log_ai_label(graph: str, mid: str, tok: str) -> None:
+    """AI 표시가 실제로 붙었는지 실행 기록에 남긴다 (확인만, 실패해도 게시는 성공)."""
+    try:
+        r = requests.get(f"{graph}/{mid}", params={"fields": "is_ai_generated", "access_token": tok}, timeout=30)
+        print(f"  Instagram AI 표시: {r.json().get('is_ai_generated', '응답에 없음') if r.status_code == 200 else _err(r)}",
+              flush=True)
+    except Exception as e:  # noqa: BLE001 - 오류 글에 토큰이 든 주소가 섞일 수 있어 종류만 남긴다
+        print(f"  Instagram AI 표시 확인 실패: {type(e).__name__}", flush=True)
 
 
 def caption_for(video: dict, post_url: str) -> str:

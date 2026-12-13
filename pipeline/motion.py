@@ -149,7 +149,11 @@ def _chunks(narration: str, size: int = 15) -> list[str]:
         else:
             cur = (cur + " " + word).strip()
     if cur:
-        out.append(cur)
+        # '준공.'처럼 짧은 끝말만 따로 번쩍이지 않게 앞 구절에 붙인다
+        if out and len(cur) <= 4 and len(out[-1]) + len(cur) + 1 <= size + 3:
+            out[-1] += " " + cur
+        else:
+            out.append(cur)
     return out or [""]
 
 

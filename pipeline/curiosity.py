@@ -1235,6 +1235,11 @@ def scene_for(f: dict, stage: int, *a):
     return cls(f, stage, *a)
 
 
+def _spoken(text: str) -> str:
+    """기호를 읽기 쉬운 말로 (자막은 그대로): '7~9월' → '7월부터 9월', '㎡' → '제곱미터'."""
+    return re.sub(r"(\d+)~(\d+)(년|월)", r"\1\3부터 \2\3", text).replace("㎡", "제곱미터")
+
+
 def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
     """한 편을 렌더해 videos 에 'rendered'로 넣는다 (업로드는 기존 흐름). slug 반환."""
     from . import db, render, tts
@@ -1258,9 +1263,7 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
         parts, total = [], 0.0
         for i, text in enumerate(lines):
             audio = work / f"{i}.mp3"
-            # 기호를 읽기 쉬운 말로 (자막은 그대로): '7~9월' → '7월부터 9월', '㎡' → '제곱미터'
-            spoken = re.sub(r"(\d+)~(\d+)(년|월)", r"\1\3부터 \2\3", text).replace("㎡", "제곱미터")
-            secs = tts.speak(spoken, audio, s["tts_provider"], s["voice"]) + 0.35
+            secs = tts.speak(_spoken(text), audio, s["tts_provider"], s["voice"]) + 0.35
             if 1 <= i <= len(f["items"]):        # 가격 퀴즈 문제 장면: 말이 끝난 뒤 카운트다운 (소리 없음)
                 secs += f["items"][i - 1].get("pause", 0.0)
             parts.append((text, audio, secs))
@@ -1272,6 +1275,7 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
         for i, (text, audio, secs) in enumerate(parts):
             scene = scene_for(f, i - 1, text, secs, theme, site["title"])
             scene.backdrop, scene.t0 = back, offset
+            scene.cap_at = tts.cue_times(scene.caps, audio, _spoken) or scene.cap_at   # 자막을 실제 말소리에 맞춤
             if credit_short:
                 ImageDraw.Draw(scene.bg).text((60, H - 110), credit_short[:60], font=font(26, False),
                                               fill=THEMES[theme]["muted"])

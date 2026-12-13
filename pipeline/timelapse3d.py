@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw
 from .analyze import PYEONG, prev_ym, won
 from .motion import FPS, THEMES, ease, _gradient
 from .regions import SEOUL
-from .render import W, H, font
+from .render import W, H, font, level
 from .tts import FFMPEG
 
 GEO_FILE = Path(__file__).resolve().parent.parent / "data" / "seoul_gu_osm.json"
@@ -429,6 +429,7 @@ def render(conn, out: Path, end_ym: str | None = None, months: int = 12, theme: 
         pass
     if proc.wait() != 0:
         raise RuntimeError("ffmpeg 인코딩 실패")
+    level(Path(out))
     return {"path": str(out), "seconds": round(n / FPS, 2), "facts": data["facts"], "months": data["months"]}
 
 

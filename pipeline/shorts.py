@@ -160,6 +160,7 @@ def produce(conn, cfg, writer, post, out_dir: Path = VIDEO_DIR) -> tuple[bool, l
                                  photo_bg=photo if k in ("hook", "outro") else None,
                                  credit=credit_short if (photo is not None and k == "hook") else None,
                                  intro=i > 0, outro=variant.get("outro", "comment"))
+            scene.cap_at = tts.cue_times(scene.caps, audio) or scene.cap_at      # 자막을 실제 말소리에 맞춤
             if i == 0:
                 scene.frame(secs - 0.1, 0.0).save(out_dir / f"{post['slug']}.jpg", quality=90)  # 썸네일 후보
             seg = work / f"{i}.mp4"

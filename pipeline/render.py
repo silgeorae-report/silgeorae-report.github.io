@@ -1,4 +1,6 @@
 """숏폼 장면 이미지(1080x1920)를 그리고 음성과 합쳐 mp4로 만든다."""
+import json
+import math
 import subprocess
 from pathlib import Path
 
@@ -170,3 +172,40 @@ def concat(segments: list[Path], out: Path) -> None:
     subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
                     "-i", str(lst), "-c", "copy", "-movflags", "+faststart", str(out)], check=True)
     lst.unlink()
+    level(out)
+
+
+LOUDNESS = -14.0        # 목표 평균 음량(LUFS). 12-14 측정: 우리 영상은 -17 안팎으로 작았음
+
+
+def loudness(path: Path) -> tuple[float, float] | None:
+    """(평균 음량 LUFS, 최고점 dBTP). 소리가 없거나 잴 수 없으면 None."""
+    log = subprocess.run([FFMPEG, "-hide_banner", "-nostats", "-i", str(path), "-vn", "-af",
+                          "loudnorm=print_format=json", "-f", "null", "-"],
+                         capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
+    try:
+        d = json.loads(log[log.rindex("{"):log.rindex("}") + 1])
+        i, tp = float(d["input_i"]), float(d["input_tp"])
+    except (ValueError, KeyError):
+        return None
+    return (i, tp) if math.isfinite(i) and math.isfinite(tp) else None
+
+
+def level(path: Path) -> None:
+    """영상 전체의 크기만 일정하게 올리거나 내린다 (말소리와 효과음의 비율은 그대로, 화면은 다시 인코딩하지 않음).
+
+    최고점은 약 -1.5dB 에서 눌러 깨지지 않게 한다. 실패해도 원래 영상을 그대로 쓴다."""
+    m = loudness(path)
+    if not m:
+        return
+    gain = max(-8.0, min(8.0, LOUDNESS - m[0]))
+    if abs(gain) < 0.5:
+        return
+    tmp = path.with_name(path.stem + ".lv.mp4")
+    r = subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(path), "-c:v", "copy",
+                        "-af", f"volume={gain:.2f}dB,alimiter=limit=0.84:level=false", "-c:a", "aac", "-b:a", "160k",
+                        "-movflags", "+faststart", str(tmp)], capture_output=True)
+    if r.returncode == 0:
+        tmp.replace(path)
+    else:
+        tmp.unlink(missing_ok=True)
