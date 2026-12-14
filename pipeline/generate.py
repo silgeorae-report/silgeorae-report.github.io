@@ -1,4 +1,5 @@
 """무엇을 쓸지 정하고(plan), 쓰고, 검수하고, 저장한다(produce)."""
+import json
 from datetime import date
 
 from . import analyze, db, qa
@@ -7,6 +8,19 @@ from .regions import get_group
 
 def gu_slug(group_slug: str, gu_slug_: str, ym: str) -> str:
     return f"{group_slug}-{gu_slug_}-{ym[:4]}-{ym[4:]}"
+
+
+def is_early(post, min_day: int) -> bool:
+    """신고가 충분히 모이기 전(다음 달 min_day 일 전) 자료로 쓴 구 리포트인지."""
+    if post is None:
+        return False
+    ym = json.loads(post["charts"])[0]["ym"]
+    y, m = int(ym[:4]), int(ym[4:])
+    ready = date(y + m // 12, m % 12 + 1, min_day)
+    try:
+        return date.fromisoformat(json.loads(post["facts_json"])["as_of"][:10]) < ready
+    except (KeyError, ValueError):
+        return False
 
 
 def plan(conn, cfg, today: date) -> list[dict]:
@@ -27,18 +41,21 @@ def plan(conn, cfg, today: date) -> list[dict]:
 
     # 1) 구별 월간 리포트: 지난달, 지지난달 (이번 달은 신고가 덜 들어와 제외)
     #    지난달도 신고 기한(계약 후 30일)이 막 시작된 월초에는 거래가 절반도 안 잡혀 '거래 급감'으로 잘못 읽힌다
-    #    (12-01 노원 -55%) → 이번 달 prev_month_min_day 일부터 쓴다.
+    #    (12-01 노원 -55%) → 이번 달 prev_month_min_day 일부터 쓴다. 15일에도 약 16%가 덜 잡혀 '거래 감소'로 잘못
+    #    읽혔다 (12-15, 10월분은 11-15에 84%·11-24에 97%가 모임) → 25일. 그 전에 쓴 글은 그날 새로 쓴다.
+    min_day = g.get("prev_month_min_day", 25)
     yms = [analyze.prev_ym(cur, 2)]
-    if today.day >= g.get("prev_month_min_day", 15):
+    if today.day >= min_day:
         yms.insert(0, analyze.prev_ym(cur, 1))
     for ym in yms:
         for sgg, (name, slug_) in regions.items():
-            n = conn.execute("SELECT COUNT(*) FROM trades WHERE canceled=0 AND sgg_cd=? AND deal_ym=?",
-                             (sgg, ym)).fetchone()[0]
+            n = len(analyze.gu_rows(conn, sgg, ym))   # 글의 trade_count와 같은 기준 (일괄 매각 제외)
             if n < 10:
                 continue
             slug = gu_slug(gslug, slug_, ym)
             st = status(slug, n)
+            if ym == analyze.prev_ym(cur, 1) and is_early(db.get_post(conn, slug), min_day):
+                st = 0    # 신고가 덜 모였을 때 쓴 글은 새 글과 같은 순위로 다시 쓴다
             if st is not None:
                 jobs.append({"kind": "gu_monthly", "slug": slug, "sgg": sgg, "gu": name, "ym": ym,
                              "count": n, "rank": (st * 2, ym != analyze.prev_ym(cur, 1), -n)})

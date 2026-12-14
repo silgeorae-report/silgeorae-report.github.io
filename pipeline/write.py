@@ -143,6 +143,7 @@ KIND_GUIDE = {
         "- top_apt, top_area, top_floor, top_price, top_date, top_apt_umd: 이번 달 구 전체 최고가 거래 1건과 그 단지가 있는 동\n"
         "- top_umd, top_umd_count: 거래 건수가 가장 많은 동과 그 건수 (최고가 단지의 소재지가 아님! 최고가 단지 소재지는 top_apt_umd)\n"
         "- yoy_count: 전년 같은 달의 거래 건수 (이번 달 건수가 아님)\n"
+        "- bulk_excluded: (있을 때만) 일괄 매각으로 보여 집계에서 뺀 직거래 건수. 하단 주석에 자동으로 붙으니 본문에서 말하지 마세요\n"
         "- median_ppp: 전용면적 3.3㎡(1평)당 중위 가격 ('㎡당'이 아님)\n"
         "- 재건축 추진 여부, 브랜드, 학군 등 facts에 없는 단지 특성은 쓰지 마세요.\n"
         "- busy*_apt, busy*_count: 거래 건수 상위 단지와 그 단지의 건수\n"

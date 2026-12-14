@@ -4,7 +4,7 @@ import re
 import shutil
 from pathlib import Path
 
-from . import analyze, assets, db, learn, motion, qa, render, tts
+from . import analyze, assets, db, generate, learn, motion, qa, render, tts
 from .config import ROOT
 from .write import SHORTS_SCENES
 
@@ -18,6 +18,9 @@ def plan(conn, cfg) -> list:
            WHERE p.kind = 'gu_monthly' AND v.slug IS NULL
            ORDER BY json_extract(p.charts, '$[0].ym') DESC, p.trade_count DESC"""
     ).fetchall()
+    # 신고가 덜 모였을 때 쓴 글은 영상으로 만들지 않는다 (25일 이후 글을 새로 쓴 뒤 만든다, 12-15)
+    min_day = cfg["generate"].get("prev_month_min_day", 25)
+    rows = [r for r in rows if not generate.is_early(r, min_day)]
     return rows[: cfg["shorts"]["max_per_run"]]
 
 

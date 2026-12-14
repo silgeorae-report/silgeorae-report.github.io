@@ -4,7 +4,7 @@ import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from pipeline import collect, db, generate, qa, site
+from pipeline import collect, db, generate, qa, shorts, site
 from pipeline.config import load_config
 from pipeline.demo import make_trades
 from pipeline.write import FakeWriter
@@ -145,11 +145,50 @@ class EndToEndTest(unittest.TestCase):
             conn = db.connect(Path(tmp) / "t.db")
             db.upsert_trades(conn, make_trades(["11680"], today=date(2026, 12, 20)))
             early = {j["ym"] for j in generate.plan(conn, cfg, date(2026, 12, 1)) if j["kind"] == "gu_monthly"}
-            late = {j["ym"] for j in generate.plan(conn, cfg, date(2026, 12, 15)) if j["kind"] == "gu_monthly"}
+            late = {j["ym"] for j in generate.plan(conn, cfg, date(2026, 12, 25)) if j["kind"] == "gu_monthly"}
             conn.close()
             self.assertNotIn("202611", early)
             self.assertIn("202610", early)
             self.assertIn("202611", late)
+
+    def test_bulk_direct_sales_excluded_from_gu_report(self):
+        # 12-15 강동 11월: 한 단지 하루 직거래 53건이 거래량·중위가를 흔들었다
+        from pipeline import analyze
+        with tempfile.TemporaryDirectory() as tmp:
+            conn = db.connect(Path(tmp) / "t.db")
+            base = make_trades(["11740"], today=date(2026, 12, 20))
+            db.upsert_trades(conn, base)
+            before = analyze.gu_monthly(conn, "11740", "강동구", "202611", "2026-12-25")
+            bulk = [{**base[0], "id": f"bulk{i}", "apt_name": "통매각", "apt_seq": "x-1", "deal_date": "2026-11-27",
+                     "deal_ym": "202611", "price": 30000 + i, "canceled": 0, "dealing_type": "직거래"} for i in range(8)]
+            db.upsert_trades(conn, bulk)
+            after = analyze.gu_monthly(conn, "11740", "강동구", "202611", "2026-12-25")
+            conn.close()
+        self.assertEqual(after["trade_count"], before["trade_count"])
+        self.assertEqual(after["facts"]["median_price"], before["facts"]["median_price"])
+        self.assertEqual(after["trend"], before["trend"])
+        self.assertEqual(after["facts"]["bulk_excluded"], "8건")
+        self.assertNotIn("bulk_excluded", before["facts"])
+
+    def test_early_report_rewritten_after_min_day(self):
+        cfg = load_config()
+        with tempfile.TemporaryDirectory() as tmp:
+            conn = db.connect(Path(tmp) / "t.db")
+            db.upsert_trades(conn, make_trades(["11680"], today=date(2026, 12, 20)))
+            job = next(j for j in generate.plan(conn, cfg, date(2026, 12, 25)) if j.get("ym") == "202611")
+
+            def save(as_of):
+                db.save_post(conn, {"slug": job["slug"], "kind": "gu_monthly", "region_code": "11680", "title": "t",
+                                    "description": "d", "body_md": "b", "facts": {"as_of": as_of},
+                                    "trade_count": job["count"], "charts": [{"type": "gu_trend", "ym": "202611"}]})
+            save("2026-12-15")
+            self.assertEqual(shorts.plan(conn, cfg), [])
+            self.assertIn(job["slug"], [j["slug"] for j in generate.plan(conn, cfg, date(2026, 12, 25))])
+            self.assertNotIn(job["slug"], [j["slug"] for j in generate.plan(conn, cfg, date(2026, 12, 16))])
+            save("2026-12-25")
+            self.assertEqual([p["slug"] for p in shorts.plan(conn, cfg)], [job["slug"]])
+            self.assertNotIn(job["slug"], [j["slug"] for j in generate.plan(conn, cfg, date(2026, 12, 26))])
+            conn.close()
 
     def test_demo_pipeline(self):
         cfg = load_config()
@@ -627,6 +666,9 @@ class DeadlineNoteTest(unittest.TestCase):
     def test_pyeong_note_is_not_data_number(self):
         from pipeline import qa
         self.assertNotIn("1", qa.NON_DATA.sub("", "전용면적 3.3㎡(1평)당"))
+        self.assertNotIn("1", qa.NON_DATA.sub("", "1년 전과 비교, 1년 단위, 1평(3.3㎡)당, 1평당"))
+        self.assertIn("11", qa.NON_DATA.sub("", "11년 전"))
+        self.assertIn("1", qa.NON_DATA.sub("", "거래 1건"))
 
 
 class FxTest(unittest.TestCase):

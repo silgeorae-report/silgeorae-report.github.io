@@ -57,12 +57,31 @@ def complex_slug(sgg_cd: str, key: str) -> str:
 
 # ---------------------------------------------------------------- 구별 월간 리포트
 
+BULK = 5      # 같은 단지·같은 날 직거래가 이만큼 이상 몰리면 일괄 매각으로 보고 뺀다 (curiosity.BULK와 같은 기준)
+
+
+def drop_bulk(rows) -> list:
+    """신축 건물을 통째로 넘기는 일괄 매각은 시장 거래가 아니므로 구 통계에서 뺀다.
+
+    12-15: 강동 11월 219건 중 53건이 한 단지 하루 직거래라 '거래 증가·중위가 -16.1%'로 잘못 읽혔다."""
+    def key(r):
+        return (r["sgg_cd"], r["apt_name"], r["deal_date"])
+    groups = Counter(key(r) for r in rows if r["dealing_type"] == "직거래")
+    return [r for r in rows if not (r["dealing_type"] == "직거래" and groups[key(r)] >= BULK)]
+
+
+def gu_rows(conn, sgg_cd: str, ym: str) -> list:
+    """구·월의 거래 (해제 거래와 일괄 매각 제외)."""
+    return drop_bulk(_valid(conn, "sgg_cd = ? AND deal_ym = ?", (sgg_cd, ym)))
+
+
 def gu_monthly(conn, sgg_cd: str, gu_name: str, ym: str, as_of: str) -> dict | None:
-    rows = _valid(conn, "sgg_cd = ? AND deal_ym = ?", (sgg_cd, ym))
+    raw = _valid(conn, "sgg_cd = ? AND deal_ym = ?", (sgg_cd, ym))
+    rows = drop_bulk(raw)
     if not rows:
         return None
-    prev = _valid(conn, "sgg_cd = ? AND deal_ym = ?", (sgg_cd, prev_ym(ym)))
-    yoy = _valid(conn, "sgg_cd = ? AND deal_ym = ?", (sgg_cd, prev_ym(ym, 12)))
+    prev = gu_rows(conn, sgg_cd, prev_ym(ym))
+    yoy = gu_rows(conn, sgg_cd, prev_ym(ym, 12))
 
     prices = [r["price"] for r in rows]
     ppp = [r["price"] / (r["area"] / PYEONG) for r in rows]
@@ -109,6 +128,8 @@ def gu_monthly(conn, sgg_cd: str, gu_name: str, ym: str, as_of: str) -> dict | N
         "new_high_count": f"{highs:,}건",
         "high_since": ym_label(since) if since else "수집 시작",
     }
+    if len(raw) > len(rows):
+        facts["bulk_excluded"] = f"{len(raw) - len(rows):,}건"
     for i, (name, cnt) in enumerate(by_complex, 1):
         facts[f"busy{i}_apt"] = name
         facts[f"busy{i}_count"] = f"{cnt:,}건"
@@ -120,13 +141,10 @@ def gu_monthly(conn, sgg_cd: str, gu_name: str, ym: str, as_of: str) -> dict | N
         for i, r in enumerate(top10, 1)
     )
 
-    series = conn.execute(
-        """SELECT deal_ym, COUNT(*) AS n, GROUP_CONCAT(price) AS ps FROM trades
-           WHERE canceled = 0 AND sgg_cd = ? AND deal_ym <= ? GROUP BY deal_ym ORDER BY deal_ym""",
-        (sgg_cd, ym),
-    ).fetchall()
-    trend = [(s["deal_ym"], s["n"], statistics.median(int(p) for p in s["ps"].split(",")))
-             for s in series][-13:]
+    series = defaultdict(list)
+    for r in drop_bulk(_valid(conn, "sgg_cd = ? AND deal_ym <= ?", (sgg_cd, ym))):
+        series[r["deal_ym"]].append(r["price"])
+    trend = [(k, len(ps), statistics.median(ps)) for k, ps in sorted(series.items())][-13:]
 
     return {"facts": facts, "tables": {"top10": table}, "trend": trend, "trade_count": len(rows)}
 
