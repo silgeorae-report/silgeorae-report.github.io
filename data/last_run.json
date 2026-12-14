@@ -2,51 +2,69 @@
   "command": "all",
   "demo": false,
   "errors": [],
-  "collected_new": 0,
-  "collect_errors": [],
-  "published": [
-    "apt-11290-7e7c62abb5",
-    "apt-11350-773834739f",
-    "apt-11410-eb8d60ac80",
-    "apt-11530-2adba51746",
-    "apt-11620-7cba52faf4",
-    "apt-11305-91e59fa0a3",
-    "apt-11320-1d7f23914f",
-    "apt-11470-3b3f7f9df2"
+  "collected_new": 1,
+  "collect_errors": [
+    "서대문구 202610: 네트워크 오류: ConnectionError",
+    "강서구 202612: 네트워크 오류: ConnectionError",
+    "서초구 202612: 네트워크 오류: ConnectionError"
   ],
-  "rejected": [],
+  "published": [
+    "seoul-gangdong-2026-11",
+    "seoul-seongbuk-2026-11",
+    "seoul-dongdaemun-2026-11",
+    "seoul-seodaemun-2026-11",
+    "seoul-gangnam-2026-11",
+    "seoul-yangcheon-2026-11"
+  ],
+  "rejected": [
+    {
+      "slug": "seoul-gangseo-2026-11",
+      "problems": [
+        "body: 근거 없는 숫자 '1' 직접 기재 (문맥: …었고, 중위가는  올라 한 달 사이의 흐름과 1년 단위의 흐름이 서로 다르…) → facts 플레이스홀더로 바꾸거나 숫자 없이 표현"
+      ]
+    },
+    {
+      "slug": "seoul-dobong-2026-11",
+      "problems": [
+        "body: 근거 없는 숫자 '1' 직접 기재 (문맥: …달 거래는 전월보다 크게 줄었습니다. 다만 1년 전과 비교하면 사정이 다…) → facts 플레이스홀더로 바꾸거나 숫자 없이 표현",
+        "body: 근거 없는 숫자 '1' 직접 기재 (문맥: …전년 같은 달 거래는 였으므로, 이번 달 는 1년 전보다 많은 편입니다.…) → facts 플레이스홀더로 바꾸거나 숫자 없이 표현",
+        "body: 근거 없는 숫자 '1' 직접 기재 (문맥: …률보다 훨씬 작습니다. 면적 차이를 덜 타는 1평(3.3㎡)당 중위 가격은…) → facts 플레이스홀더로 바꾸거나 숫자 없이 표현",
+        "faq1: 근거 없는 숫자 '1' 직접 기재 (문맥: …년 같은 달과 비교한 중위가 변동률은 이고, 1평(3.3㎡)당 중위 가격은…) → facts 플레이스홀더로 바꾸거나 숫자 없이 표현"
+      ]
+    }
+  ],
   "usage": {
-    "input_tokens": 42,
-    "output_tokens": 43505,
-    "cache_read_input_tokens": 45048,
-    "calls": 21
+    "input_tokens": 2,
+    "output_tokens": 1656,
+    "cache_read_input_tokens": 0,
+    "calls": 1
   },
   "learn": {
     "collected": {
-      "youtube": 64,
-      "tiktok": 537
+      "youtube": 65,
+      "tiktok": 579
     },
-    "scored": 62,
+    "scored": 64,
     "weights": {
       "theme": {
-        "midnight": 1.07,
-        "ember": 0.91,
-        "paper": 1.4,
-        "forest": 0.66
+        "midnight": 1.05,
+        "ember": 0.88,
+        "paper": 1.37,
+        "forest": 0.64
       },
       "hook": {
-        "question": 0.93,
-        "number": 1.06,
-        "contrast": 0.95
+        "question": 0.91,
+        "number": 1.04,
+        "contrast": 0.92
       },
       "photo": {
-        "on": 0.99,
+        "on": 0.96,
         "off": 1.0,
-        "clip": 1.03
+        "clip": 1.0
       },
       "outro": {
-        "comment": 1.09,
-        "loop": 0.96
+        "comment": 1.07,
+        "loop": 0.95
       }
     },
     "samples": {
@@ -87,12 +105,14 @@
   },
   "shorts": {
     "made": [
-      "seoul-q-money-area-202610"
+      "seoul-gangdong-2026-11",
+      "seoul-q-gu-11680-202610"
     ],
     "failed": [],
     "uploaded": [
-      "NtI75-Tjt60"
+      "oKnDMufiyhA",
+      "dZcFGMqXw34"
     ]
   },
-  "site_posts": 233
+  "site_posts": 239
 }
