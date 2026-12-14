@@ -62,10 +62,10 @@
 |---|---|
 | `config.toml` | 모든 설정 (사이트 주소, 수집 기간, 모델, 숏츠·YouTube·Instagram 옵션, 킬 스위치) |
 | `pipeline/collect.py` | 실거래 API 수집. 오류 메시지에 URL·키를 남기지 않음 |
-| `pipeline/analyze.py` | 구·월별 facts 계산 (median_ppp=3.3㎡당, top_apt_umd=최고가 단지 동, top_umd=거래 최다 동) |
+| `pipeline/analyze.py` | 구·월별 facts 계산 (median_ppp=3.3㎡당, top_apt_umd=최고가 단지 동, top_umd=거래 최다 동). 구 통계는 일괄 매각(같은 단지·같은 날 직거래 5건 이상)을 뺌 |
 | `pipeline/write.py` | Claude CLI 호출, 글쓰기 지침(facts 정의), 2차 검수 프롬프트 |
 | `pipeline/qa.py` | 규칙 검사(근거 없는 숫자·금지어·마커), 플레이스홀더 채우기와 조사 자동 교정 |
-| `pipeline/generate.py` | 글 계획·생성. 지적을 피드백으로 최대 3회 작성. 지난달 구 리포트는 이번 달 `prev_month_min_day`(15)일부터 (월초엔 신고가 덜 들어옴) |
+| `pipeline/generate.py` | 글 계획·생성. 지적을 피드백으로 최대 3회 작성. 지난달 구 리포트는 이번 달 `prev_month_min_day`(25)일부터 (그 전엔 신고가 덜 들어옴), 그 전에 쓴 글은 그날 이후 다시 씀 |
 | `pipeline/shorts.py`, `tts.py` | 숏츠 대본 검사·제작 흐름·음성(edge → gTTS). `tts.cue_times`가 낱말 시각으로 자막을 말소리에 맞춤(없으면 글자 수 비례) |
 | `pipeline/motion.py` (+`render.py` 공용 글꼴·합치기·음량 -14 LUFS 맞춤) | 모션 인포그래픽 렌더러: 카운트업, 막대·선·순위 애니메이션, 구절 자막, 진행 막대, 테마 |
 | `pipeline/fx.py` | 관점 특집 연출: 튀어 오르는 등장·숫자/막대 상승·1위 공개 효과, 움직이는 배경(직접 그린 야경·스톡 영상·구 사진), 합성 효과음 |

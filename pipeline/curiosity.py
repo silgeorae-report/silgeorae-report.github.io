@@ -239,9 +239,9 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
              "say": f"같은 단지, 같은 평수도 다릅니다. {x['apt']}, {won(x['diff'])} 차이가 났습니다."},
         ]
         return dict(
-            period=period, scope=f"서울 {gu}", question=f"10억으로 {gu}에서 몇 평 살 수 있을까?", short=f"10억이면 {gu} 몇 평?",
+            period=period, scope=f"서울 {gu}", question=f"10억으로 {gu}에서 몇 평?", short=f"10억이면 {gu} 몇 평?",
             intro=f"10억으로 {gu} 아파트, 몇 평까지 살 수 있을까요?",
-            teaser={"rank": "", "label": f"서울 보통 {seoul:.1f}평, {gu}는", "value": "전용 ???평", "sub": ""},
+            teaser={"rank": "", "label": f"서울 보통 전용 {seoul:.1f}평, {gu}는", "value": "???평", "sub": ""},
             items=items, outro=f"{gu} 10억, 넓은 편일까요 좁은 편일까요? 댓글로 알려 주세요.",
             title=f"10억으로 {gu}에서 몇 평? 서울 보통은 {seoul:.1f}평",
             tags=[f"{gu}아파트", "10억아파트", "국민평형", "실거래가", "내집마련"],
