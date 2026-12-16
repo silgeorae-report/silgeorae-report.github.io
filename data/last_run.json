@@ -1,6 +1,100 @@
 {
-  "command": "build",
+  "command": "all",
   "demo": false,
   "errors": [],
-  "site_posts": 239
+  "collected_new": 370,
+  "collect_errors": [
+    "서대문구 202610: 네트워크 오류: ReadTimeout"
+  ],
+  "published": [
+    "apt-11740-262488c667",
+    "apt-11740-0d1c7f29ef",
+    "apt-11530-27d7027b4b",
+    "apt-11620-8345ecdbae",
+    "apt-11290-f47a4b108b",
+    "apt-11530-9123a72018",
+    "apt-11530-122bbd5543",
+    "apt-11230-484aaf51af"
+  ],
+  "rejected": [],
+  "usage": {
+    "input_tokens": 32,
+    "output_tokens": 31334,
+    "cache_read_input_tokens": 34272,
+    "calls": 16
+  },
+  "learn": {
+    "collected": {
+      "youtube": 67,
+      "tiktok": 622
+    },
+    "scored": 65,
+    "weights": {
+      "theme": {
+        "midnight": 1.04,
+        "ember": 0.9,
+        "paper": 1.37,
+        "forest": 0.66
+      },
+      "hook": {
+        "question": 0.92,
+        "number": 1.04,
+        "contrast": 0.93
+      },
+      "photo": {
+        "on": 0.96,
+        "off": 1.0,
+        "clip": 1.01
+      },
+      "outro": {
+        "comment": 1.07,
+        "loop": 0.97
+      }
+    },
+    "samples": {
+      "theme": {
+        "ember": 11,
+        "forest": 10,
+        "midnight": 17,
+        "paper": 6
+      },
+      "hook": {
+        "contrast": 17,
+        "question": 16,
+        "number": 11
+      },
+      "photo": {
+        "clip": 28,
+        "on": 12
+      },
+      "outro": {
+        "loop": 8,
+        "comment": 8
+      }
+    },
+    "lessons": [
+      "제목에 '거래량·중위가·최고가'처럼 지표 이름을 나열하거나 '실거래 정리'만 붙이지 마세요. 이런 요약형 제목은 하위권에 몰려 있습니다. 대신 구체적인 대상 하나를 제목의 중심에 두세요. 예를 들면 실제 단지명과 그 거래가, 또는 시청자가 답을 궁금해할 질문입니다.",
+      "구 단위 월간 영상이라면 그달의 대표 단지명과 실거래가를 제목에 직접 넣으세요. 상위권 구별 영상은 대부분 단지명과 가격이 제목에 있었고, 하위권 구별 영상은 대부분 구 이름과 달, 일반 지표만 있었습니다. 도입부 첫 문장도 같은 단지와 가격으로 시작해 제목과 맞추세요.",
+      "'거래는 줄고 중위가는 올랐다'처럼 구 전체의 흐름을 요약하는 문장은 제목이나 첫 문장으로 쓰지 마세요. 이런 흐름 요약은 본문 뒤쪽 근거 장면으로 옮기세요.",
+      "시청자의 처지에서 묻는 질문형 제목이 잘 됐습니다. '이 예산이면 어디까지 가능한가', '특정 조건에서 가장 비싼 곳은 어디인가'처럼 예산·범위·순위를 묻는 방식입니다. 도입부 첫 문장에서 이 질문을 그대로 던지고, 실거래 데이터로 답한다는 점을 바로 밝히세요.",
+      "같은 질문형 주제라도 이전 영상의 제목을 그대로 쓰고 분석 건수만 바꾸면 성과가 크게 떨어졌습니다. 질문형 제목을 다시 쓸 때는 조건·지역·비교 기준 등 질문의 각도를 바꿔 새로운 질문으로 보이게 하세요."
+    ]
+  },
+  "nation": {
+    "end_ym": "202610",
+    "trades": 64185,
+    "dongs": 1021,
+    "codes_empty": [],
+    "failed": 0
+  },
+  "shorts": {
+    "made": [
+      "seoul-q-same-home-gap-202610"
+    ],
+    "failed": [],
+    "uploaded": [
+      "Murd1JVxdaw"
+    ]
+  },
+  "site_posts": 247
 }
