@@ -2,24 +2,28 @@
   "command": "all",
   "demo": false,
   "errors": [],
-  "collected_new": 166,
-  "collect_errors": [],
+  "collected_new": 90,
+  "collect_errors": [
+    "용산구 202611: 네트워크 오류: ConnectionError",
+    "마포구 202611: 네트워크 오류: ReadTimeout",
+    "강서구 202611: 네트워크 오류: ConnectionError"
+  ],
   "published": [
-    "apt-11410-e4522e1ab1",
-    "apt-11410-bceefe3c4a",
-    "apt-11470-09447e285e",
-    "apt-11500-3c043791f6",
-    "apt-11170-af83bee762",
-    "apt-11290-018d89d0b4",
-    "apt-11380-9335d7083a",
-    "apt-11740-3cb1d520ed"
+    "apt-11230-594e2b56dc",
+    "apt-11305-5115c2d197",
+    "apt-11380-21355c3309",
+    "apt-11410-c58b419335",
+    "apt-11410-0bd18a7288",
+    "apt-11500-d91a9c249a",
+    "apt-11545-2d3962d92d",
+    "apt-11560-8463a6f6b7"
   ],
   "rejected": [],
   "usage": {
-    "input_tokens": 36,
-    "output_tokens": 34213,
-    "cache_read_input_tokens": 39168,
-    "calls": 18
+    "input_tokens": 32,
+    "output_tokens": 31799,
+    "cache_read_input_tokens": 34272,
+    "calls": 16
   },
   "learn": {
     "collected": {
@@ -70,7 +74,6 @@
         "comment": 8
       }
     },
-    "lessons_updated": true,
     "lessons": [
       "제목은 시청자가 답을 궁금해할 질문형(예: '예산 얼마면 서울 어디까지?')이나 순위·비교형(가장 비싼 곳, 가장 비싼 곳 vs 가장 싼 곳)으로 쓰세요. 같은 데이터라도 '○○구 ○월 실거래 정리'처럼 보고서 같은 제목은 하위권에 몰려 있습니다.",
       "제목에 '거래량·중위가·최고가'처럼 다룰 지표를 나열하지 마세요. 지표를 나열한 정리형 제목은 모두 하위권이었습니다. 지표는 본문에서 보여 주고, 제목에는 그 지표로 답하는 질문 하나만 남기세요.",
@@ -86,9 +89,13 @@
     "failed": 0
   },
   "shorts": {
-    "made": [],
+    "made": [
+      "seoul-q-gu-11320-202610"
+    ],
     "failed": [],
-    "uploaded": []
+    "uploaded": [
+      "-s657hKw9QI"
+    ]
   },
-  "site_posts": 255
+  "site_posts": 263
 }
