@@ -2,55 +2,54 @@
   "command": "all",
   "demo": false,
   "errors": [],
-  "collected_new": 90,
+  "collected_new": 104,
   "collect_errors": [
-    "용산구 202611: 네트워크 오류: ConnectionError",
-    "마포구 202611: 네트워크 오류: ReadTimeout",
-    "강서구 202611: 네트워크 오류: ConnectionError"
+    "동대문구 202610: 네트워크 오류: ConnectionError",
+    "송파구 202612: 네트워크 오류: ReadTimeout"
   ],
   "published": [
-    "apt-11230-594e2b56dc",
-    "apt-11305-5115c2d197",
-    "apt-11380-21355c3309",
-    "apt-11410-c58b419335",
-    "apt-11410-0bd18a7288",
-    "apt-11500-d91a9c249a",
-    "apt-11545-2d3962d92d",
-    "apt-11560-8463a6f6b7"
+    "apt-11320-d929337f3a",
+    "apt-11410-622cfad2c5",
+    "apt-11530-75ce76230c",
+    "apt-11530-6c82650886",
+    "apt-11545-e86d94f917",
+    "apt-11740-1ab0892b23",
+    "apt-11230-9f28b480bd",
+    "apt-11290-6f02bd1b59"
   ],
   "rejected": [],
   "usage": {
-    "input_tokens": 32,
-    "output_tokens": 31799,
-    "cache_read_input_tokens": 34272,
-    "calls": 16
+    "input_tokens": 36,
+    "output_tokens": 35550,
+    "cache_read_input_tokens": 39168,
+    "calls": 18
   },
   "learn": {
     "collected": {
-      "youtube": 68,
+      "youtube": 69,
       "tiktok": 629
     },
-    "scored": 67,
+    "scored": 68,
     "weights": {
       "theme": {
-        "midnight": 1.02,
-        "ember": 0.93,
-        "paper": 1.35,
-        "forest": 0.65
+        "midnight": 1.04,
+        "ember": 0.94,
+        "paper": 1.36,
+        "forest": 0.66
       },
       "hook": {
-        "question": 0.9,
-        "number": 1.07,
-        "contrast": 0.91
+        "question": 0.91,
+        "number": 1.08,
+        "contrast": 0.93
       },
       "photo": {
-        "on": 0.95,
+        "on": 0.96,
         "off": 1.0,
-        "clip": 1.01
+        "clip": 1.02
       },
       "outro": {
-        "comment": 1.06,
-        "loop": 1.01
+        "comment": 1.07,
+        "loop": 1.02
       }
     },
     "samples": {
@@ -90,12 +89,12 @@
   },
   "shorts": {
     "made": [
-      "seoul-q-gu-11320-202610"
+      "seoul-q-first-floor-202610"
     ],
     "failed": [],
     "uploaded": [
-      "-s657hKw9QI"
+      "4MtTDH-Xb4o"
     ]
   },
-  "site_posts": 263
+  "site_posts": 271
 }
