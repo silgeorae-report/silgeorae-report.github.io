@@ -41,6 +41,11 @@ def redact(summary: dict) -> dict:
     return json.loads(text)
 
 
+# 포털이 통째로 응답하지 않으면 요청마다 약 95초(30초×3회)를 기다린다. 12-20 실행은 75건 모두 시간 초과로 2시간이
+# 걸려 발행이 그만큼 늦어짐 → 이만큼 잇따라 연결에 실패하면 수집을 그만두고 글·영상으로 넘어간다.
+MAX_NET_FAILS = 5
+
+
 def do_collect(conn, cfg, summary, demo=False):
     _, _, regions = get_group(cfg["collect"]["regions"])
     if demo:
@@ -54,22 +59,29 @@ def do_collect(conn, cfg, summary, demo=False):
     recent = collect.recent_months(c["months_back"], today)
     window = collect.recent_months(c["backfill_months"], today)
     have = {(r[0], r[1]) for r in conn.execute("SELECT DISTINCT sgg_cd, deal_ym FROM trades")}
-    new, errors, calls = 0, [], 0
+    new, errors, calls, down = 0, [], 0, 0
     for sgg, (name, _) in regions.items():
         # 최근 N개월은 매일 다시, 그보다 오래된 달은 DB에 없을 때만 (자동 보충)
         months = recent + [ym for ym in window if ym not in recent and (sgg, ym) not in have]
         for ym in months:
+            if down >= MAX_NET_FAILS:
+                break
             calls += 1
             try:
                 new += db.upsert_trades(conn, collect.fetch_month(c["endpoint"], sgg, ym))
+                down = 0
             except Exception as e:  # 한 지역 실패가 전체를 멈추지 않게
                 errors.append(f"{name} {ym}: {e}")
                 if isinstance(e, collect.CollectError) and "인증" in str(e):
                     raise
+                down = down + 1 if "네트워크 오류" in str(e) else 0
+    if down >= MAX_NET_FAILS:
+        errors.append(f"연속 {down}번 연결 실패 → 남은 수집은 건너뜀 (다음 실행이 다시 모음)")
+        log(errors[-1])
     summary["collected_new"] = new
     summary["collect_errors"] = errors
     log(f"수집 완료: 신규 {new}건, 오류 {len(errors)}건")
-    if errors and len(errors) == calls:
+    if errors and sum("건너뜀" not in e for e in errors) == calls:
         raise RuntimeError("모든 수집 요청이 실패했습니다: " + errors[0])
 
 

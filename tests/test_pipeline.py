@@ -37,6 +37,22 @@ class CollectTest(unittest.TestCase):
         with self.assertRaises(collect.CollectError):
             collect.parse_items(xml, "11680")
 
+    def test_portal_down_stops_early(self):
+        from unittest import mock
+        from pipeline import run
+        conn, cfg = db.connect(":memory:"), load_config()
+        err = collect.CollectError("네트워크 오류: ConnectTimeout")
+        s = {"errors": []}
+        with mock.patch.object(collect, "fetch_month", side_effect=err) as get, self.assertRaises(RuntimeError):
+            run.do_collect(conn, cfg, s)
+        self.assertEqual(get.call_count, run.MAX_NET_FAILS)
+        # 가끔 한 건씩 실패하는 날은 끝까지 모은다
+        s = {"errors": []}
+        with mock.patch.object(collect, "fetch_month", side_effect=lambda e, g, ym: (_ for _ in ()).throw(err)
+                               if ym.endswith("1") else []) as get:
+            run.do_collect(conn, cfg, s)
+        self.assertGreater(get.call_count, 25)
+
     def test_recent_months(self):
         self.assertEqual(collect.recent_months(3, date(2026, 2, 10)), ["202602", "202601", "202512"])
 
@@ -592,6 +608,8 @@ class MediaFallbackTest(unittest.TestCase):
             {"id": 1, "duration": 20, "tags": "temple, palm trees, india", "videos": {"medium": {"url": "u1"}}},
             {"id": 2, "duration": 20, "tags": "seoul, skyline, night", "videos": {"medium": {"url": "u2"}}},
             {"id": 3, "duration": 20, "tags": "korea, people, street", "videos": {"medium": {"url": "u3"}}},
+            {"id": 4, "duration": 20, "tags": "korea, city, tower", "videos": {"medium": {"url": "u4"}}},
+            {"id": 5, "duration": 20, "tags": "seoul, daegu, korea", "videos": {"medium": {"url": "u5"}}},
         ]}
         resp = mock.Mock(status_code=200)
         resp.json.return_value = hits

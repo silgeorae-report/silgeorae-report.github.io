@@ -21,7 +21,7 @@
 
 ## 3. 전체 구조
 ```
-매일 01:00 KST  GitHub Actions (daily-pipeline)
+매일 00:37 KST  GitHub Actions (daily-pipeline) — 정각은 예약이 몰려 늦어져 12-20에 01:00에서 옮김
   run       : 테스트 → 수집(data.go.kr) → 글 생성(Claude CLI) → 규칙 검사 → Claude 2차 검수 → 사이트 빌드
               → 숏츠 생성(Pillow+ffmpeg+TTS) → YouTube 업로드 → DB 커밋
   deploy    : GitHub Pages 배포 (public/, media/*.mp4 포함)
@@ -61,7 +61,7 @@
 | 파일 | 역할 |
 |---|---|
 | `config.toml` | 모든 설정 (사이트 주소, 수집 기간, 모델, 숏츠·YouTube·Instagram 옵션, 킬 스위치) |
-| `pipeline/collect.py` | 실거래 API 수집. 오류 메시지에 URL·키를 남기지 않음 |
+| `pipeline/collect.py` | 실거래 API 수집(연결 5번 연속 실패 시 중단, `run.MAX_NET_FAILS`). 오류 메시지에 URL·키를 남기지 않음 |
 | `pipeline/analyze.py` | 구·월별 facts 계산 (median_ppp=3.3㎡당, top_apt_umd=최고가 단지 동, top_umd=거래 최다 동). 구 통계는 일괄 매각(같은 단지·같은 날 직거래 5건 이상)을 뺌 |
 | `pipeline/write.py` | Claude CLI 호출, 글쓰기 지침(facts 정의), 2차 검수 프롬프트 |
 | `pipeline/qa.py` | 규칙 검사(근거 없는 숫자·금지어·마커), 플레이스홀더 채우기와 조사 자동 교정 |

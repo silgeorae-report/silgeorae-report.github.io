@@ -38,7 +38,7 @@ BAND = (80.0, 86.0)           # 국민평형: 전용 84㎡ 안팎 (㎡)
 # 만들 순서. 같은 끝 달 안에서 한 바퀴 돌면 다음 끝 달(다음 달)에 다시 처음부터.
 # 12-13 운영자 의견('실거래가를 그대로 주기보다 흥미를 끄는 관점을') → 내 돈·내 집에 대입되는 관점 3개를 앞에 추가
 TOPICS = ["money_area", "same_home_gap", "first_floor", "price_quiz", "budget_1", "budget_map", "outside_seoul_dong", "priciest_dong", "most_traded", "metro_dong", "pyeong84",
-          "old_vs_new", "top_deals", "budget_5", "cheapest_dong", "budget_3"]
+          "old_vs_new", "budget_5", "budget_3", "top_deals", "cheapest_dong"]     # 12-20: 내 예산에 대입되는 편을 순위 편보다 먼저
 # 구별 관점 편: '10억으로 ○○구에서 몇 평?' — 서울 전체 주제와 번갈아 나가 주제가 바닥나지 않게 한다
 _GU_FIRST = ["11680", "11320", "11710", "11350", "11200", "11500", "11440", "11380", "11740", "11530"]   # 10억 크기가 뚜렷이 갈리고 거래가 많은 구부터
 GU_TOPICS = [f"gu_{code}" for code in _GU_FIRST + [c for c in SEOUL if c not in _GU_FIRST]]
@@ -228,6 +228,10 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
         if len(mine) < 50 or len(std) < MIN_GU_TRADES or not gaps:
             return None
         a, seoul, x, med = _pyeong_for(mine), _pyeong_for(rows), gaps[0], statistics.median(std)
+        # 첫 화면의 비교 상대: 그 구에 살지 않아도 궁금하게 강남구와 견준다 (12-20 처음 보는 사람 검사 도봉구 클릭 2 —
+        # '도봉구 사람이 아니면 볼 이유가 약하고, 서울 평균보다 넓겠지 하고 답이 예상된다'). 강남구 편은 서울 보통 그대로
+        gn = [r for r in rows if r[0] == "11680"]
+        vs, vs_p = ("강남구", _pyeong_for(gn)) if code != "11680" and len(gn) >= 50 else ("서울 보통", seoul)
         items = [
             {"rank": "", "label": f"{gu}에서 10억이면", "value": f"전용 {a:.1f}평", "sub": f"서울 보통 {seoul:.1f}평",
              "plan": {"pyeong": a, "ref": seoul, "ref_name": "서울 보통", "max": max(a, seoul), "prev": None},
@@ -241,12 +245,12 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
         return dict(
             period=period, scope=f"서울 {gu}", question=f"10억으로 {gu}에서 몇 평?", short=f"10억이면 {gu} 몇 평?",
             intro=f"10억으로 {gu} 아파트, 몇 평까지 살 수 있을까요?",
-            teaser={"rank": "", "label": f"서울 보통 전용 {seoul:.1f}평, {gu}는", "value": "???평", "sub": ""},
+            teaser={"rank": "", "label": f"{vs} 전용 {vs_p:.1f}평, {gu}는", "value": "???평", "sub": ""},
             items=items, outro=f"{gu} 10억, 넓은 편일까요 좁은 편일까요? 댓글로 알려 주세요.",
             title=f"10억으로 {gu}에서 몇 평? 서울 보통은 {seoul:.1f}평",
             tags=[f"{gu}아파트", "10억아파트", "국민평형", "실거래가", "내집마련"],
             desc=(f"{period} {gu} 아파트 매매 실거래의 전용면적 평당 중간값으로 10억을 나누면 전용 {a:.1f}평입니다"
-                  f"(서울 전체 {seoul:.1f}평). 국민평형 84㎡(전용 80~86㎡) 가격 중간값은 {won(med)}입니다. "
+                  f"(서울 전체 {seoul:.1f}평{f', 강남구 {vs_p:.1f}평' if vs == '강남구' else ''}). 국민평형 84㎡(전용 80~86㎡) 가격 중간값은 {won(med)}입니다. "
                   "공급면적이 아닌 전용면적 기준이고, 같은 평수의 가격 차이는 계약 시기·층·내부 상태 때문일 수 있습니다. " + PLAN_NOTE))
 
     if topic.startswith("budget_") and topic[7:].isdigit():
@@ -579,6 +583,7 @@ def check(f: dict, sc: dict, banned=()) -> list[str]:
         for k in ("rank", "label", "value", "sub"):
             allowed |= set(NUM.findall(it[k]))
     allowed |= set(NUM.findall(f["period"])) | set(NUM.findall(f["question"]))
+    allowed |= set(NUM.findall((f.get("teaser") or {}).get("label", "")))      # 첫 화면 비교값도 자료에서 계산한 값
     texts = {"intro": f["intro"], "outro": f["outro"], "title": sc["title"],
              "description": sc["description"].split("http")[0]}
     texts.update({f"item{i}": it["say"] for i, it in enumerate(f["items"])})
@@ -802,6 +807,9 @@ class CardScene:
             total_h = sum(c.height for c in self.cards[:n]) + gap * (n - 1)
             y = 470 + max(0, (900 - total_h) // 2)
             top_y = y
+            if self.stage == n - 1:      # 꽃가루는 카드 뒤로 날려 글자를 가리지 않게 한다 (12-20)
+                fx.confetti(fr, t, REVEAL_LAST + 0.1, y + total_h - self.cards[-1].height,
+                            [self.th["accent"], "#ffffff", self.th["bar"]])
             for i in range(n):
                 c = self.cards[i]
                 if i == self.stage:          # 이번 장면에 새로 들어오는 카드
@@ -818,7 +826,6 @@ class CardScene:
             if self.cta is not None:
                 fx.pop(fr, self.cta, y + 20 + int(8 * math.sin(4 * t)), t, 0.3)
             if self.stage == n - 1:
-                fx.confetti(fr, t, REVEAL_LAST + 0.1, top_y, [self.th["accent"], "#ffffff", self.th["bar"]])
                 fr = fx.punch(fr, t, REVEAL_LAST, top_y)
         return self._finish(fr, t, progress)
 
@@ -1134,6 +1141,11 @@ class PlanScene(CardScene):
             # 안쪽 기준은 그 칸 가운데, 바깥쪽 기준은 점선 위 오른쪽 끝에 이름표
             lx = self.ox + rw / 2 if inside else min(self.ox + rw - tw / 2, x1 - tw / 2 - 12)
             ly = self.oy - rh / 2 if inside else self.oy - rh
+            if not inside and p["ref"] < p["pyeong"]:
+                # 기준이 이번 평면보다 작으면 점선 위 이름표가 방 이름을 가린다(12-18 도봉구 '주방')
+                # → 이름표는 평면 위쪽 빈 자리에 두고 점선으로 잇는다
+                ly, rx = self.oy - self.plan.height - 38, self.ox + rw
+                d.line((rx, self.oy - rh, rx, ly), fill="#fb7185", width=4)
             d.rounded_rectangle((lx - tw / 2, ly - 30, lx + tw / 2, ly + 30), radius=14, fill="#be123c")
             d.text((lx, ly), txt, font=lf, fill="#ffffff", anchor="mm")
         self.note = _sprite("눈금 한 칸 1m · 침대 크기는 모두 같음 · 방 배치는 예시", font(30, False), th["muted"])
