@@ -1,35 +1,110 @@
 {
   "command": "all",
   "demo": false,
-  "errors": [],
-  "collected_new": 104,
+  "errors": [
+    "collect: RuntimeError: 모든 수집 요청이 실패했습니다: 종로구 202612: 네트워크 오류: ConnectTimeout"
+  ],
+  "collected_new": 0,
   "collect_errors": [
-    "동대문구 202610: 네트워크 오류: ConnectionError",
-    "송파구 202612: 네트워크 오류: ReadTimeout"
+    "종로구 202612: 네트워크 오류: ConnectTimeout",
+    "종로구 202611: 네트워크 오류: ConnectTimeout",
+    "종로구 202610: 네트워크 오류: ConnectTimeout",
+    "중구 202612: 네트워크 오류: ConnectTimeout",
+    "중구 202611: 네트워크 오류: ConnectTimeout",
+    "중구 202610: 네트워크 오류: ConnectTimeout",
+    "용산구 202612: 네트워크 오류: ConnectTimeout",
+    "용산구 202611: 네트워크 오류: ConnectTimeout",
+    "용산구 202610: 네트워크 오류: ConnectTimeout",
+    "성동구 202612: 네트워크 오류: ConnectTimeout",
+    "성동구 202611: 네트워크 오류: ConnectTimeout",
+    "성동구 202610: 네트워크 오류: ConnectTimeout",
+    "광진구 202612: 네트워크 오류: ConnectTimeout",
+    "광진구 202611: 네트워크 오류: ConnectTimeout",
+    "광진구 202610: 네트워크 오류: ConnectTimeout",
+    "동대문구 202612: 네트워크 오류: ConnectTimeout",
+    "동대문구 202611: 네트워크 오류: ConnectTimeout",
+    "동대문구 202610: 네트워크 오류: ConnectTimeout",
+    "중랑구 202612: 네트워크 오류: ConnectTimeout",
+    "중랑구 202611: 네트워크 오류: ConnectTimeout",
+    "중랑구 202610: 네트워크 오류: ConnectTimeout",
+    "성북구 202612: 네트워크 오류: ConnectTimeout",
+    "성북구 202611: 네트워크 오류: ConnectTimeout",
+    "성북구 202610: 네트워크 오류: ConnectTimeout",
+    "강북구 202612: 네트워크 오류: ConnectTimeout",
+    "강북구 202611: 네트워크 오류: ConnectTimeout",
+    "강북구 202610: 네트워크 오류: ConnectTimeout",
+    "도봉구 202612: 네트워크 오류: ConnectTimeout",
+    "도봉구 202611: 네트워크 오류: ConnectTimeout",
+    "도봉구 202610: 네트워크 오류: ConnectTimeout",
+    "노원구 202612: 네트워크 오류: ConnectTimeout",
+    "노원구 202611: 네트워크 오류: ConnectTimeout",
+    "노원구 202610: 네트워크 오류: ConnectTimeout",
+    "은평구 202612: 네트워크 오류: ConnectTimeout",
+    "은평구 202611: 네트워크 오류: ConnectTimeout",
+    "은평구 202610: 네트워크 오류: ConnectTimeout",
+    "서대문구 202612: 네트워크 오류: ConnectTimeout",
+    "서대문구 202611: 네트워크 오류: ConnectTimeout",
+    "서대문구 202610: 네트워크 오류: ConnectTimeout",
+    "마포구 202612: 네트워크 오류: ConnectTimeout",
+    "마포구 202611: 네트워크 오류: ConnectTimeout",
+    "마포구 202610: 네트워크 오류: ConnectTimeout",
+    "양천구 202612: 네트워크 오류: ConnectTimeout",
+    "양천구 202611: 네트워크 오류: ConnectTimeout",
+    "양천구 202610: 네트워크 오류: ConnectTimeout",
+    "강서구 202612: 네트워크 오류: ConnectTimeout",
+    "강서구 202611: 네트워크 오류: ConnectTimeout",
+    "강서구 202610: 네트워크 오류: ConnectTimeout",
+    "구로구 202612: 네트워크 오류: ConnectTimeout",
+    "구로구 202611: 네트워크 오류: ConnectTimeout",
+    "구로구 202610: 네트워크 오류: ConnectTimeout",
+    "금천구 202612: 네트워크 오류: ConnectTimeout",
+    "금천구 202611: 네트워크 오류: ConnectTimeout",
+    "금천구 202610: 네트워크 오류: ConnectTimeout",
+    "영등포구 202612: 네트워크 오류: ConnectTimeout",
+    "영등포구 202611: 네트워크 오류: ConnectTimeout",
+    "영등포구 202610: 네트워크 오류: ConnectTimeout",
+    "동작구 202612: 네트워크 오류: ConnectTimeout",
+    "동작구 202611: 네트워크 오류: ConnectTimeout",
+    "동작구 202610: 네트워크 오류: ConnectTimeout",
+    "관악구 202612: 네트워크 오류: ConnectTimeout",
+    "관악구 202611: 네트워크 오류: ConnectTimeout",
+    "관악구 202610: 네트워크 오류: ConnectTimeout",
+    "서초구 202612: 네트워크 오류: ConnectTimeout",
+    "서초구 202611: 네트워크 오류: ConnectTimeout",
+    "서초구 202610: 네트워크 오류: ConnectTimeout",
+    "강남구 202612: 네트워크 오류: ConnectTimeout",
+    "강남구 202611: 네트워크 오류: ConnectTimeout",
+    "강남구 202610: 네트워크 오류: ConnectTimeout",
+    "송파구 202612: 네트워크 오류: ConnectTimeout",
+    "송파구 202611: 네트워크 오류: ConnectTimeout",
+    "송파구 202610: 네트워크 오류: ConnectTimeout",
+    "강동구 202612: 네트워크 오류: ConnectTimeout",
+    "강동구 202611: 네트워크 오류: ConnectTimeout",
+    "강동구 202610: 네트워크 오류: ConnectTimeout"
   ],
   "published": [
-    "apt-11320-d929337f3a",
-    "apt-11410-622cfad2c5",
-    "apt-11530-75ce76230c",
-    "apt-11530-6c82650886",
-    "apt-11545-e86d94f917",
-    "apt-11740-1ab0892b23",
-    "apt-11230-9f28b480bd",
-    "apt-11290-6f02bd1b59"
+    "apt-11290-8adb96da0c",
+    "apt-11350-46981c540f",
+    "apt-11410-1b90876ea1",
+    "apt-11710-9a996f441b",
+    "apt-11200-4d395535d9",
+    "apt-11230-7c93d46308",
+    "apt-11230-c1642f8ffd",
+    "apt-11260-61b96af9a1"
   ],
   "rejected": [],
   "usage": {
-    "input_tokens": 36,
-    "output_tokens": 35550,
-    "cache_read_input_tokens": 39168,
-    "calls": 18
+    "input_tokens": 32,
+    "output_tokens": 31258,
+    "cache_read_input_tokens": 34272,
+    "calls": 16
   },
   "learn": {
     "collected": {
-      "youtube": 69,
+      "youtube": 70,
       "tiktok": 629
     },
-    "scored": 68,
+    "scored": 69,
     "weights": {
       "theme": {
         "midnight": 1.04,
@@ -40,7 +115,7 @@
       "hook": {
         "question": 0.91,
         "number": 1.08,
-        "contrast": 0.93
+        "contrast": 0.92
       },
       "photo": {
         "on": 0.96,
@@ -49,7 +124,7 @@
       },
       "outro": {
         "comment": 1.07,
-        "loop": 1.02
+        "loop": 1.03
       }
     },
     "samples": {
@@ -89,12 +164,12 @@
   },
   "shorts": {
     "made": [
-      "seoul-q-first-floor-202610"
+      "seoul-q-gu-11710-202610"
     ],
     "failed": [],
     "uploaded": [
-      "4MtTDH-Xb4o"
+      "ZRzoQuQmxtc"
     ]
   },
-  "site_posts": 271
+  "site_posts": 279
 }
