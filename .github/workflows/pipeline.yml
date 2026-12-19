@@ -2,7 +2,7 @@ name: daily-pipeline
 
 on:
   schedule:
-    - cron: "0 16 * * *"   # 매일 01:00 KST (Claude 구독 사용량이 큰 작업은 새벽 1~3시에)
+    - cron: "37 15 * * *"  # 매일 00:37 KST. 정각은 GitHub 예약이 몰려 12-16~20 닷새 연속 3시간 넘게 늦게 시작됨 → 정각을 피함
   workflow_dispatch:         # Actions 탭에서 수동 실행
     inputs:
       mode:
