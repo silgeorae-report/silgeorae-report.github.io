@@ -34,3 +34,5 @@ h2 { font-size: 1.25rem; margin-top: 2em; }
 .tags span { display: inline-block; margin-right: 8px; color: var(--muted); font-size: .9rem; }
 .related { margin-top: 40px; }
 .foot { margin-top: 56px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; padding: 16px 0 32px; }
+.compare td:first-child { white-space: normal; min-width: 7.5em; }
+@media (max-width: 480px) { .compare th, .compare td { padding: 6px 5px; font-size: .82rem; } }

@@ -17,6 +17,32 @@
   <p class="meta">최초 작성 {{ post.created_at | date }} · 최종 갱신 {{ post.updated_at | date }}{% if post.revision > 1 %} (데이터 반영 {{ post.revision }}차){% endif %}</p>
   {% if site.adsense_client %}<ins class="adsbygoogle" style="display:block" data-ad-client="{{ site.adsense_client }}" data-ad-format="auto" data-full-width-responsive="true"></ins><script>(adsbygoogle=window.adsbygoogle||[]).push({});</script>{% endif %}
   <div class="body">{{ post.html | safe }}</div>
+  {% if compare %}
+  <section class="body compare">
+    <h2>{{ post.gu.name if post.gu else '같은 구' }} 안에서 비교</h2>
+    <p>{{ compare.band }} 거래만 모았습니다. 계약일 {{ compare.start }} 이후 {{ compare.end }}까지, 전용면적 3.3㎡(1평)당 가격의 중간값입니다.</p>
+    <table>
+      <thead><tr><th>비교 대상</th><th>평당 중간값</th><th>이 단지는</th></tr></thead>
+      <tbody>
+        <tr><td>이 단지 ({{ compare.count }}건)</td><td>{{ compare.ppp }}</td><td>-</td></tr>
+        {% if compare.dong %}<tr><td>{{ compare.umd }} (단지 {{ compare.dong.complexes }}곳)</td><td>{{ compare.dong.ppp }}</td><td>{{ compare.dong.gap }}</td></tr>{% endif %}
+        <tr><td>{{ post.gu.name if post.gu else '구' }} 전체 ({{ compare.gu_count }}건)</td><td>{{ compare.gu_ppp }}</td><td>{{ compare.gu_gap }}</td></tr>
+      </tbody>
+    </table>
+    {% if compare.rank %}<p>이 기간 5건 이상 거래된 단지 {{ compare.rank.of }}곳을 평당 중간값이 높은 순서로 세우면 {{ compare.rank.no }}번째입니다.</p>{% endif %}
+    {% if compare.trend %}<p>{{ compare.trend.area }}㎡ 거래의 중간값은 앞선 6개월 {{ compare.trend.old }}({{ compare.trend.old_n }}건), 최근 6개월 {{ compare.trend.new }}({{ compare.trend.new_n }}건)으로 {{ compare.trend.change }} 차이입니다. 두 기간에 거래된 집의 층과 상태가 달라 단지 상승률과는 다를 수 있습니다.</p>{% endif %}
+    {% if compare.similar %}
+    <h3>평당 가격이 가까운 단지</h3>
+    <table>
+      <thead><tr><th>단지</th><th>동</th><th>평당 중간값</th><th>많이 거래된 면적의 중간값</th><th>거래</th></tr></thead>
+      <tbody>{% for s in compare.similar %}
+        <tr><td>{% if s.url %}<a href="{{ s.url }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}</td><td>{{ s.umd }}</td><td>{{ s.ppp }}</td><td>{{ s.area }}㎡ {{ s.median }}</td><td>{{ s.count }}건</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    <p class="meta">사이트를 갱신할 때마다 다시 계산해 위 본문의 작성 시점 수치와 다를 수 있습니다. 해제된 거래와 일괄 매각(같은 단지에서 하루 5건 이상 직거래)은 뺐습니다.</p>
+  </section>
+  {% endif %}
   {% if post.youtube_id %}
   <section class="video">
     <h2>1분 영상 요약</h2>

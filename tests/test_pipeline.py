@@ -235,6 +235,57 @@ class EndToEndTest(unittest.TestCase):
             conn.close()
 
 
+class PeersTest(unittest.TestCase):
+    """단지 글의 '같은 구 안에서 비교' — 같은 면적대·같은 기간끼리만, 일괄 매각 제외."""
+
+    def setUp(self):
+        self.conn = db.connect(":memory:")
+        self.n = 0
+
+    def add(self, name, price, n, day="2026-12-10", area=84.9, umd="역삼동", dealing="중개거래"):
+        rows = []
+        for _ in range(n):
+            self.n += 1
+            rows.append({"id": f"p{self.n}", "sgg_cd": "11680", "umd": umd, "apt_seq": f"k-{name}", "apt_name": name,
+                         "jibun": "1", "area": area, "floor": 5, "build_year": 2000, "deal_date": day,
+                         "deal_ym": day[:7].replace("-", ""), "price": price, "canceled": 0, "dealing_type": dealing})
+        db.upsert_trades(self.conn, rows)
+
+    def test_compare(self):
+        from pipeline import analyze, peers
+        for i, name in enumerate("ABCDEF"):
+            self.add(name, 100000 + i * 10000, 5)
+        self.add("A", 80000, 3, day="2026-03-10")           # 앞선 6개월
+        self.add("F", 10000, 2, day="2025-10-10")           # 1년 넘은 거래 (비교에 안 들어감, 자료 시작일)
+        self.add("G", 500000, 9, area=120.0)                # 다른 면적대
+        self.add("H", 1000, 9, dealing="직거래")             # 일괄 매각
+        slug = analyze.complex_slug("11680", "k-B")
+        c = peers.GuPeers(self.conn, "11680").compare("k-A", {slug: "/posts/b/"})
+        self.assertEqual((c["rank"]["no"], c["rank"]["of"]), (6, 6))
+        self.assertEqual(c["gu_count"], "30")
+        self.assertEqual(c["gu_gap"], "20.0% 낮음")          # 10만 vs 중간값 12만 5천
+        self.assertEqual((c["trend"]["old"], c["trend"]["new"], c["trend"]["change"]), ("8억원", "10억원", "+25.0%"))
+        self.assertEqual([s["name"] for s in c["similar"]], ["F", "E", "D", "C", "B"])
+        self.assertEqual(c["similar"][-1]["url"], "/posts/b/")
+        self.assertIsNone(c["similar"][0]["url"])
+
+    def test_skips_when_thin(self):
+        from pipeline import peers
+        self.add("A", 100000, 2)
+        g = peers.GuPeers(self.conn, "11680")
+        self.assertIsNone(g.compare("k-A"))
+        self.assertIsNone(g.compare("없는 단지"))
+        self.assertIsNone(peers.GuPeers(self.conn, "11650").compare("k-A"))
+        self.add("A", 100000, 1)
+        c = peers.GuPeers(self.conn, "11680").compare("k-A")
+        self.assertEqual((c["dong"], c["rank"], c["trend"], c["similar"]), (None, None, None, []))
+
+    def test_months_before(self):
+        from pipeline import peers
+        self.assertEqual(peers.months_before("2026-08-31", 6), "2026-02-28")
+        self.assertEqual(peers.months_before("2026-03-15", 6), "2025-09-15")
+
+
 class RedactTest(unittest.TestCase):
     def test_secrets_removed(self):
         import os

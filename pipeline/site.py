@@ -9,7 +9,7 @@ from xml.sax.saxutils import escape
 import markdown
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from . import analyze, charts
+from . import analyze, charts, peers
 from .config import PUBLIC_DIR, ROOT
 from .regions import get_group
 
@@ -73,10 +73,18 @@ def build(conn, cfg, out=PUBLIC_DIR) -> int:
         path.write_text(html, encoding="utf-8")
 
     ctx = {"site": site, "regions": gu_by_code, "group_name": gname, "build_date": as_of}
+    urls = {p["slug"]: p["url"] for p in posts}
+    gu_peers = {}
     for p in posts:
+        compare = None
+        if p["kind"] == "complex":
+            sgg = p["region_code"]
+            if sgg not in gu_peers:
+                gu_peers[sgg] = peers.GuPeers(conn, sgg)
+            compare = gu_peers[sgg].compare(json.loads(p["charts"])[0]["key"], urls)
         related = [q for q in posts if q["region_code"] == p["region_code"] and q["slug"] != p["slug"]][:6]
         write(f"posts/{p['slug']}/index.html",
-              env.get_template("post.html").render(**ctx, post=p, related=related,
+              env.get_template("post.html").render(**ctx, post=p, related=related, compare=compare,
                                                    jsonld=json.dumps(_jsonld(p, site), ensure_ascii=False)))
 
     reports = [p for p in posts if p["kind"] == "gu_monthly"]
