@@ -10,6 +10,10 @@ on:
         default: all
         type: choice
         options: [all, build]
+      force:
+        description: "같은 날(KST) 이미 all 실행이 끝났어도 다시 실행 (두 번 발행됨)"
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -21,9 +25,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    # 같은 날(KST) 두 번 발행 막기: 예약 실행이 몇 시간씩 늦게 시작돼 수동 실행과 겹치면
+    # 글·숏츠가 두 번 나감(12-02). 오늘 이미 'data: daily update' 커밋이 있으면 all 실행을 건너뜀
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.g.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+      - id: g
+        run: |
+          last=$(git log -1 --grep='^data: daily update' --format=%ct)
+          today=$(TZ=Asia/Seoul date +%F)
+          lastday=""
+          [ -n "$last" ] && lastday=$(TZ=Asia/Seoul date -d "@$last" +%F)
+          skip=false
+          if [ "${{ inputs.mode || 'all' }}" = "all" ] && [ "${{ inputs.force }}" != "true" ] && [ "$lastday" = "$today" ]; then
+            skip=true
+            echo "### 오늘($today KST) 이미 실행됨 → 건너뜀" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "last=$lastday today=$today skip=$skip"
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
   run:
+    needs: gate
     # 킬 스위치: 저장소 Settings > Variables 에서 PIPELINE_ENABLED=false 로 두면 전체 중단
-    if: vars.PIPELINE_ENABLED != 'false'
+    if: vars.PIPELINE_ENABLED != 'false' && needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
     outputs:
       pipeline_status: ${{ steps.pipeline.outputs.status }}
@@ -78,7 +107,9 @@ jobs:
           git add data/pipeline.db data/last_run.json
           [ -f data/nation_dong.json ] && git add data/nation_dong.json
           [ -f data/playbook.json ] && git add data/playbook.json
-          git diff --cached --quiet || git commit -m "data: daily update $(date -u +%F)"
+          # build 모드는 다른 메시지로 (gate 가 'daily update' 만 오늘 실행으로 셈)
+          if [ "${{ inputs.mode || 'all' }}" = "all" ]; then msg="data: daily update"; else msg="data: site rebuild"; fi
+          git diff --cached --quiet || git commit -m "$msg $(date -u +%F)"
           # 실행 중 다른 커밋이 올라왔어도 데이터가 사라지지 않도록 재시도
           for i in 1 2 3; do
             git pull --rebase -X theirs origin main && git push && break
