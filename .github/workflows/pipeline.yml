@@ -37,7 +37,9 @@ jobs:
           fetch-depth: 50
       - id: g
         run: |
-          last=$(git log -1 --grep='^data: daily update' --format=%ct)
+          # 예약 실행은 '예약이 발동한 순간'의 커밋을 체크아웃함 → 대기 중에 끝난 수동 실행의 커밋이 안 보일 수 있어 main 최신을 다시 받음
+          git fetch -q --depth=50 origin main || true
+          last=$(git log -1 --grep='^data: daily update' --format=%ct FETCH_HEAD 2>/dev/null || git log -1 --grep='^data: daily update' --format=%ct)
           today=$(TZ=Asia/Seoul date +%F)
           lastday=""
           [ -n "$last" ] && lastday=$(TZ=Asia/Seoul date -d "@$last" +%F)
