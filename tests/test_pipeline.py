@@ -877,11 +877,17 @@ class CuriosityTest(unittest.TestCase):
             # 구 리포트가 없는 날(fill_gap)도 하루 한 편까지만
             self.assertIsNone(q.produce_due(conn, cfg2, Path(tmp), today, fill_gap=True))
             # 하루가 지났으면 간격(2일) 전이어도 fill_gap 이면 만든다
-            day_ago = (datetime.now(timezone.utc) - timedelta(hours=25)).isoformat(timespec="seconds")
-            conn.execute("UPDATE videos SET created_at=? WHERE slug='seoul-q-budget-1-202609'", (day_ago,))
+            kst = timezone(timedelta(hours=9))
+            yday = datetime.now(kst).date() - timedelta(days=1)
+            conn.execute("UPDATE videos SET created_at=? WHERE slug='seoul-q-budget-1-202609'",
+                         (datetime(yday.year, yday.month, yday.day, 12, tzinfo=kst).isoformat(),))
             orig, q.produce = q.produce, lambda *a, **k: "made"
             try:
                 self.assertIsNone(q.produce_due(conn, cfg2, Path(tmp), today))
+                self.assertEqual(q.produce_due(conn, cfg2, Path(tmp), today, fill_gap=True), "made")
+                # 12-23: 전날 늦은 실행(23:59 KST)의 특집이 18시간 전이어도 날짜가 바뀌었으면 만든다
+                conn.execute("UPDATE videos SET created_at=? WHERE slug='seoul-q-budget-1-202609'",
+                             (datetime(yday.year, yday.month, yday.day, 23, 59, tzinfo=kst).isoformat(),))
                 self.assertEqual(q.produce_due(conn, cfg2, Path(tmp), today, fill_gap=True), "made")
             finally:
                 q.produce = orig

@@ -1344,9 +1344,13 @@ def produce_due(conn, cfg, out_dir: Path, today: date | None = None, fill_gap: b
         return None
     last = conn.execute("SELECT MAX(created_at) FROM videos WHERE slug LIKE 'seoul-q-%'").fetchone()[0]
     gap = 1 if fill_gap else every
-    # 매일 실행 시각이 몇 분씩 흔들리므로 2시간 여유를 둔다
-    if last and datetime.fromisoformat(last) > datetime.now(timezone.utc) - timedelta(days=gap) + timedelta(hours=2):
-        return None
+    # 간격은 한국 날짜로 센다. 시간으로 세면(예전: 22시간) 전날 실행이 늦게(08:00) 돌고 오늘 실행이 일찍(02:00)
+    # 돌 때 특집이 빠짐(12-23 숏츠 0편). 하루 두 번 all 실행은 워크플로 gate가 막는다
+    if last:
+        kst = timezone(timedelta(hours=9))
+        last_day = datetime.fromisoformat(last).astimezone(kst).date()
+        if (datetime.now(kst).date() - last_day).days < gap:
+            return None
     end = default_end(today)
     made = {r[0] for r in conn.execute("SELECT slug FROM videos WHERE slug LIKE 'seoul-q-%'")}
     for topic in topic_order(conn):
