@@ -2,29 +2,31 @@
   "command": "all",
   "demo": false,
   "errors": [],
-  "collected_new": 168,
-  "collect_errors": [],
+  "collected_new": 0,
+  "collect_errors": [
+    "강서구 202611: 네트워크 오류: ReadTimeout"
+  ],
   "published": [
-    "apt-11380-6bb909fa28",
-    "apt-11260-3a5d1ff971",
-    "apt-11320-ecdd674ea5",
-    "apt-11320-b07e2d1321",
-    "apt-11350-679c12ecb9",
-    "apt-11380-29b8a366ba",
-    "apt-11590-e0354082a5",
-    "apt-11710-67510d9d2a"
+    "apt-11110-1fbb247097",
+    "apt-11140-9268691685",
+    "apt-11290-87a3ec1493",
+    "apt-11290-b4ea305d36",
+    "apt-11350-5d3ef46ae1",
+    "apt-11410-4f528b2d27",
+    "apt-11410-ddf2902a6c",
+    "apt-11440-3190a358ca"
   ],
   "rejected": [],
   "usage": {
-    "input_tokens": 36,
-    "output_tokens": 34947,
-    "cache_read_input_tokens": 39168,
-    "calls": 18
+    "input_tokens": 40,
+    "output_tokens": 39902,
+    "cache_read_input_tokens": 44064,
+    "calls": 20
   },
   "learn": {
     "collected": {
-      "youtube": 72,
-      "tiktok": 721
+      "youtube": 73,
+      "tiktok": 740
     },
     "scored": 71,
     "weights": {
@@ -85,13 +87,9 @@
     "failed": 0
   },
   "shorts": {
-    "made": [
-      "seoul-q-gu-11350-202610"
-    ],
+    "made": [],
     "failed": [],
-    "uploaded": [
-      "-55uulxhIds"
-    ]
+    "uploaded": []
   },
-  "site_posts": 295
+  "site_posts": 303
 }

@@ -31,28 +31,6 @@
  "history": [
   {
    "at": "2026-11-24",
-   "scored": 26,
-   "weights": {
-    "theme": {
-     "midnight": 2.5,
-     "ember": 1.07,
-     "paper": 1.0,
-     "forest": 2.5
-    },
-    "hook": {
-     "question": 2.5,
-     "number": 1.0,
-     "contrast": 2.5
-    },
-    "photo": {
-     "on": 2.5,
-     "off": 1.0,
-     "clip": 2.5
-    }
-   }
-  },
-  {
-   "at": "2026-11-24",
    "scored": 24,
    "weights": {
     "theme": {
@@ -784,7 +762,33 @@
      "loop": 1.01
     }
    }
+  },
+  {
+   "at": "2026-12-22",
+   "scored": 71,
+   "weights": {
+    "theme": {
+     "midnight": 1.02,
+     "ember": 0.93,
+     "paper": 1.35,
+     "forest": 0.65
+    },
+    "hook": {
+     "question": 0.89,
+     "number": 1.07,
+     "contrast": 0.91
+    },
+    "photo": {
+     "on": 0.94,
+     "off": 1.0,
+     "clip": 1.01
+    },
+    "outro": {
+     "comment": 1.05,
+     "loop": 1.01
+    }
+   }
   }
  ],
- "updated_at": "2026-12-21T22:59:45+00:00"
+ "updated_at": "2026-12-22T17:17:59+00:00"
 }
