@@ -152,7 +152,8 @@ def gu_monthly(conn, sgg_cd: str, gu_name: str, ym: str, as_of: str) -> dict | N
 # ---------------------------------------------------------------- 단지 페이지
 
 def list_complexes(conn, sgg_cd: str, min_trades: int, since_ym: str) -> list[dict]:
-    rows = _valid(conn, "sgg_cd = ?", (sgg_cd,))
+    # 12-24: 신축 한 단지의 하루 직거래 65건(일괄 매각)만으로 단지 글이 나감 → 단지 글도 일괄 매각을 뺀다
+    rows = drop_bulk(_valid(conn, "sgg_cd = ?", (sgg_cd,)))
     groups = defaultdict(list)
     for r in rows:
         groups[complex_key(r)].append(r)
@@ -170,6 +171,7 @@ def complex_page(conn, sgg_cd: str, gu_name: str, key: str, as_of: str) -> dict 
                       (sgg_cd, name, jibun))
     else:
         rows = _valid(conn, "sgg_cd = ? AND apt_seq = ?", (sgg_cd, key))
+    rows = drop_bulk(rows)
     if not rows:
         return None
     rows = sorted(rows, key=lambda r: r["deal_date"])

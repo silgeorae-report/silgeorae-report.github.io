@@ -627,13 +627,28 @@ class MediaFallbackTest(unittest.TestCase):
         from pipeline import analyze
         def row(day, area, price):
             return {"deal_date": day, "area": area, "price": price, "apt_name": "벽산", "umd": "금호동1가",
-                    "floor": 3, "build_year": 2001, "apt_seq": "x"}
+                    "floor": 3, "build_year": 2001, "apt_seq": "x", "sgg_cd": "11200", "dealing_type": "중개거래"}
         rows = [row("2026-02-26", 114.57, 200000), row("2026-06-13", 84.82, 200000), row("2026-07-01", 84.82, 180000)]
         with mock.patch.object(analyze, "_valid", return_value=rows):
             f = analyze.complex_page(None, "11200", "성동구", "x", "2026-12-13")["facts"]
         self.assertEqual(f["high_ties"], "114.57㎡(2026-02-26), 84.82㎡(2026-06-13)")
         with mock.patch.object(analyze, "_valid", return_value=rows[1:]):
             self.assertNotIn("high_ties", analyze.complex_page(None, "11200", "성동구", "x", "2026-12-13")["facts"])
+
+    def test_complex_drops_bulk_sale(self):
+        from unittest import mock
+        from pipeline import analyze
+        def row(day, price, kind):
+            return {"deal_date": day, "deal_ym": day[:7].replace("-", ""), "area": 48.8, "price": price,
+                    "apt_name": "새단지", "umd": "용두동", "floor": 5, "build_year": 2025, "apt_seq": "y",
+                    "sgg_cd": "11230", "dealing_type": kind}
+        bulk = [row("2026-12-18", 70000 + i, "직거래") for i in range(6)]
+        with mock.patch.object(analyze, "_valid", return_value=bulk):
+            self.assertIsNone(analyze.complex_page(None, "11230", "동대문구", "y", "2026-12-24"))
+            self.assertEqual(analyze.list_complexes(None, "11230", 5, "202609"), [])
+        mixed = bulk + [row("2026-11-02", 68000, "중개거래")]
+        with mock.patch.object(analyze, "_valid", return_value=mixed):
+            self.assertEqual(analyze.complex_page(None, "11230", "동대문구", "y", "2026-12-24")["facts"]["trade_count"], "1건")
 
     def test_youtube_metrics_survive_engaged_views_failure(self):
         import sqlite3
