@@ -2,17 +2,17 @@
  "weights": {
   "theme": {
    "midnight": 1.02,
-   "ember": 0.93,
+   "ember": 0.94,
    "paper": 1.35,
-   "forest": 0.65
+   "forest": 0.66
   },
   "hook": {
    "question": 0.89,
    "number": 1.07,
-   "contrast": 0.91
+   "contrast": 0.92
   },
   "photo": {
-   "on": 0.94,
+   "on": 0.95,
    "off": 1.0,
    "clip": 1.01
   },
@@ -29,28 +29,6 @@
  ],
  "lessons_at": "2026-12-16T23:02:59+00:00",
  "history": [
-  {
-   "at": "2026-11-24",
-   "scored": 24,
-   "weights": {
-    "theme": {
-     "midnight": 1.16,
-     "ember": 1.25,
-     "paper": 1.0,
-     "forest": 0.98
-    },
-    "hook": {
-     "question": 1.27,
-     "number": 1.0,
-     "contrast": 1.19
-    },
-    "photo": {
-     "on": 1.06,
-     "off": 1.0,
-     "clip": 1.42
-    }
-   }
-  },
   {
    "at": "2026-11-25",
    "scored": 26,
@@ -788,7 +766,33 @@
      "loop": 1.01
     }
    }
+  },
+  {
+   "at": "2026-12-23",
+   "scored": 72,
+   "weights": {
+    "theme": {
+     "midnight": 1.02,
+     "ember": 0.94,
+     "paper": 1.35,
+     "forest": 0.66
+    },
+    "hook": {
+     "question": 0.89,
+     "number": 1.07,
+     "contrast": 0.92
+    },
+    "photo": {
+     "on": 0.95,
+     "off": 1.0,
+     "clip": 1.01
+    },
+    "outro": {
+     "comment": 1.05,
+     "loop": 1.01
+    }
+   }
   }
  ],
- "updated_at": "2026-12-22T17:17:59+00:00"
+ "updated_at": "2026-12-23T17:20:56+00:00"
 }

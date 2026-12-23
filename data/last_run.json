@@ -2,47 +2,48 @@
   "command": "all",
   "demo": false,
   "errors": [],
-  "collected_new": 0,
+  "collected_new": 271,
   "collect_errors": [
-    "강서구 202611: 네트워크 오류: ReadTimeout"
+    "중구 202610: 네트워크 오류: ReadTimeout",
+    "양천구 202612: 네트워크 오류: ReadTimeout"
   ],
   "published": [
-    "apt-11110-1fbb247097",
-    "apt-11140-9268691685",
-    "apt-11290-87a3ec1493",
-    "apt-11290-b4ea305d36",
-    "apt-11350-5d3ef46ae1",
-    "apt-11410-4f528b2d27",
-    "apt-11410-ddf2902a6c",
-    "apt-11440-3190a358ca"
+    "apt-11230-a888dfec5c",
+    "apt-11470-168cd1d7c6",
+    "apt-11500-0f56749658",
+    "apt-11590-49fe96c7aa",
+    "apt-11710-5a9e99f07d",
+    "apt-11290-8320cfa5aa",
+    "apt-11320-1a24d255e9",
+    "apt-11350-29b6b1aebd"
   ],
   "rejected": [],
   "usage": {
-    "input_tokens": 40,
-    "output_tokens": 39902,
-    "cache_read_input_tokens": 44064,
-    "calls": 20
+    "input_tokens": 36,
+    "output_tokens": 34895,
+    "cache_read_input_tokens": 39168,
+    "calls": 18
   },
   "learn": {
     "collected": {
       "youtube": 73,
-      "tiktok": 740
+      "tiktok": 787
     },
-    "scored": 71,
+    "scored": 72,
     "weights": {
       "theme": {
         "midnight": 1.02,
-        "ember": 0.93,
+        "ember": 0.94,
         "paper": 1.35,
-        "forest": 0.65
+        "forest": 0.66
       },
       "hook": {
         "question": 0.89,
         "number": 1.07,
-        "contrast": 0.91
+        "contrast": 0.92
       },
       "photo": {
-        "on": 0.94,
+        "on": 0.95,
         "off": 1.0,
         "clip": 1.01
       },
@@ -87,9 +88,13 @@
     "failed": 0
   },
   "shorts": {
-    "made": [],
+    "made": [
+      "seoul-q-budget-3-202610"
+    ],
     "failed": [],
-    "uploaded": []
+    "uploaded": [
+      "pJQwEjWZmNs"
+    ]
   },
-  "site_posts": 303
+  "site_posts": 311
 }
