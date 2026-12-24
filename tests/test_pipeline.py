@@ -539,6 +539,13 @@ class DoubleNegativeTest(unittest.TestCase):
         self.assertIn("13.2% 낮아졌고", out)
         self.assertNotIn("-13.2", out)
 
+    def test_minus_changed_and_drop_size(self):
+        # 12-25 송파·구로 11월분: '-18.4% 변하며 줄었습니다', '감소 폭은 -29.9%로'
+        out = qa.fill("245건보다 -18.4% 변하며 줄었습니다. 감소 폭은 -29.9%로 큽니다", {})
+        self.assertIn("18.4% 줄었습니다", out)
+        self.assertIn("감소 폭은 29.9%로", out)
+        self.assertNotIn("-", out)
+
 
 class AlignTrendTest(unittest.TestCase):
     def test_last_bar_matches_post_count(self):
