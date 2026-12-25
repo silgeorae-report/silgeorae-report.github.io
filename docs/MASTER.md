@@ -75,7 +75,7 @@
 | `pipeline/rent.py` | 서울 아파트 전월세를 특집용으로 기간마다 한 번 수집해 구별 집계(전세 평당가·전세가율·월세 비중)만 `data/rent_gu.json`에 저장. 갱신 계약과 임대 전용 건물 제외, 요청 하나라도 실패하면 저장 안 함. 특집 `map3d_jeonse`·`map3d_jeonse_ratio`·`map3d_wolse`가 사용 |
 | `pipeline/timelapse3d.py` | 서울 25개 구 3D 타임랩스(구별 평당 중위가 12개월). 실제 구 경계(`data/seoul_gu_osm.json`, OpenStreetMap ODbL)를 높이만큼 세우고, 격자 칸 단위로 앞뒤를 정해 직접 등각 투영. `python -m pipeline.timelapse3d --out out/seoul_3d.mp4`. 매달 한 번 `produce_monthly`가 숏츠로 만들어 게시 흐름에 넣음 (`[shorts] timelapse_monthly`) `Relief`: 구별 값 하나를 같은 3D 지도로 세움(특집용), 가려진 강조 이름표는 지시선. |
 | `pipeline/tower.py` | 3D 아파트 한 동 그리기(층 구간 띠 색·창문). 호기심 특집 `floor_tower`(`curiosity.TowerScene`)가 사용 |
-| `pipeline/assets.py` | 공개 사진 수급과 라이선스·출처 기록. `data/photos.json` = 눈으로 고른 구별 사진(자동 검색보다 우선) |
+| `pipeline/assets.py` | 공개 사진 수급과 라이선스·출처 기록. `data/photos.json` = 눈으로 고른 지역별 사진(서울 구·경기 시군·광역시, 자동 검색보다 우선) |
 | `pipeline/metrics.py`, `learn.py` | 성과 수집, 실험 가중치·교훈 갱신 (`data/playbook.json`) |
 | `docs/RESEARCH.md` | 주간 탐색 기록과 구현 대기열 |
 | `pipeline/youtube.py` | YouTube Data API 업로드 (공개) |

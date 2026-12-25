@@ -60,6 +60,8 @@ FLOOR_BANDS = [(1, 1, "1층", 1), (2, 4, "2~4층", 3), (5, 9, "5~9층", 5), (10,
 TOWER_MIN = 4                 # 층별 가격: 같은 단지·같은 면적 중개거래가 이만큼 넘는 묶음만
 TOWER_BAND_MIN = 30           # 층 구간마다 거래가 이만큼은 있어야 한다
 TOWER_NOTE = "건물 그림은 예시 · 같은 단지·같은 평수 보통 가격과의 차이"
+CAPITAL_PHOTOS = ["수원시", "광명시", "하남시", "인천", "안산시", "화성시", "남양주시", "고양시", "의왕시"]      # 수도권 편 첫 화면
+METRO_PHOTOS = ["부산", "대구", "대전", "광주", "울산"]
 PHOTO_REGIONS = ["송파구", "성동구", "노원구", "양천구", "서대문구", "중구", "동작구", "강남구", "마포구"]      # 아파트·도심이 넓게 보이는 사진이 있는 구 (첫 화면·마무리 배경)
 PLAN_NOTE = "영상 속 평면 그림은 면적만 같은 축척으로 맞춘 것이고, 방 배치는 예시입니다."
 NUM = re.compile(r"\d+(?:[.,]\d+)*")
@@ -1339,6 +1341,13 @@ class PlanScene(CardScene):
     훅에서는 가장 작은 평면과 가장 큰 평면을 이름 없이 나란히 보여 준다. 마무리는 막대 카드(CardScene)."""
     BOX = (60, 650, W - 60, 1500)       # 1m 눈금 바탕
     PAD = 34
+    cut = 0.0           # 그 지역의 실제 사진을 크게 보여 주는 시간(초). produce() 가 사진이 있을 때만 넣는다
+
+    def events(self) -> list:
+        ev = super().events()
+        if self.cut and not self.hook:
+            ev.append(((REVEAL_LAST if self.stage == len(self.cards) - 1 else 0.0) + self.cut, "whoosh"))
+        return ev
 
     def __init__(self, f: dict, stage: int, narration: str, seconds: float, theme: str, site_title: str):
         super().__init__(f, stage, narration, seconds, theme, site_title)
@@ -1411,6 +1420,14 @@ class PlanScene(CardScene):
         fr = self._base(t)
         fr.paste(self.q_small, (0, 330), self.q_small)
         self._entering(fr, i, 460, t, at)
+        photo = None
+        if self.cut:        # 사진 → 평면도. 마지막 장면은 공개 직전까지 평면도 판을 보여 준다
+            start = REVEAL_LAST if i == n - 1 else 0.0
+            shown = 1.0 if t < start else fx.clamp((t - start - self.cut) / 0.25)
+            at += self.cut
+            if shown <= 0:
+                return self._finish(fr, t, progress)
+            photo = fr.copy() if shown < 1 else None
         fr.paste(self.panel, (0, 0), self.panel)
         w1, h1 = self.plan.size
         if t < at:
@@ -1433,6 +1450,8 @@ class PlanScene(CardScene):
                 ref = self.ref if k >= 1 else fx.faded(self.ref, k)
                 fr.paste(ref, (0, 0), ref)
         fr.paste(self.note, (0, self.BOX[3] + 12), self.note)
+        if photo is not None:
+            fr = Image.blend(photo, fr, shown)
         if i == n - 1:
             fx.confetti(fr, t, at + 0.1, 560, [self.th["accent"], "#ffffff", self.th["bar"]])
             fr = fx.punch(fr, t, at, 1000)
@@ -1675,11 +1694,22 @@ def _backdrop(conn, f: dict, slug: str, theme: str, work: Path, total: float):
     return fx.Skyline(_gradient(th), seed, th["accent"], _drop(f)), "skyline", None, None
 
 
+def _place(label: str) -> str | None:
+    """서울 밖 편의 카드 이름 → 사진 이름. '성남시 분당구'→성남시, '경기 과천시 원문동'→과천시, '인천 서구'→인천.
+    인천·부산의 '서구/중구'가 서울의 구 사진과 섞이지 않게 앞쪽 시 이름만 쓴다."""
+    if label.startswith("서울"):
+        return PHOTO_REGIONS[0]
+    words = [w for w in label.split() if w not in ("경기", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주")]
+    return words[0] if words else None
+
+
 def _stage_region(f: dict, stage: int) -> str | None:
     """이 장면이 말하는 서울의 구 (사진을 고를 때 쓴다). 여러 구가 함께 나오면 대본이 이름을 부르는 구."""
-    if not 0 <= stage < len(f["items"]) or f["topic"] in NATION_TOPICS or f["topic"].startswith("gu_") or f.get("quiz"):
+    if not 0 <= stage < len(f["items"]) or f["topic"].startswith("gu_") or f.get("quiz"):
         return None
     it = f["items"][stage]
+    if f["topic"] in NATION_TOPICS:
+        return _place(it["label"])
     if it.get("new"):
         return next((g for g in it["new"] if g in it["say"]), None)
     hit = next((g for g in SEOUL_GU if it["label"].startswith(g)), None)
@@ -1700,7 +1730,7 @@ def _stage_photo(conn, f: dict, stage: int, theme: str, secs: float, work: Path)
             return None
         with Image.open(path) as im:
             im.load()
-            cut = min(1.5, secs * 0.34) if f.get("map3d") else 0.0
+            cut = min(1.5, secs * 0.34) if f.get("map3d") or f["items"][stage].get("plan") else 0.0
             start = REVEAL_LAST if stage == len(f["items"]) - 1 else 0.0
             return fx.StagePhoto(im, THEMES[theme]["top"], secs, cut, start), f"{region} {short}", f"{region} {full}"
     except Exception as e:
@@ -1709,11 +1739,16 @@ def _stage_photo(conn, f: dict, stage: int, theme: str, secs: float, work: Path)
 
 
 def _city_photos(conn, f: dict, slug: str, work: Path) -> list:
-    """서울 여러 곳의 사진 [(그림, 화면 출처, 설명란 출처)]. 답(상위 3곳)이 되는 구는 뺀다. 구별·수도권 편은 빈 목록."""
-    if f["topic"].startswith("gu_") or f.get("photo_region") or f["topic"] in NATION_TOPICS:
+    """서울 여러 곳의 사진 [(그림, 화면 출처, 설명란 출처)]. 답(상위 3곳)이 되는 구는 뺀다. 구별 편은 빈 목록.
+    서울 밖 편은 수도권 도시들, 5대 광역시 편은 그 다섯 도시(질문에서 모두 부르므로 답이 드러나지 않는다)."""
+    if f["topic"].startswith("gu_"):
         return []
     names = " ".join(it["label"] for it in f["items"][-3:])
     pool = [g for g in PHOTO_REGIONS if g not in names]
+    if f["topic"] == "metro_dong":
+        pool = METRO_PHOTOS
+    elif f["topic"] in NATION_TOPICS:
+        pool = [g for g in CAPITAL_PHOTOS if not any(g in it["label"] for it in f["items"])]
     k = int(hashlib.sha256(slug.encode()).hexdigest()[:8], 16) % len(pool)
     out = []
     for g in (pool[k:] + pool[:k])[:6]:
@@ -1781,14 +1816,16 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
             if not shot and len(city) > 1 and i == 0:            # 첫 화면: 여러 동네 사진이 빠르게 바뀐다
                 use = city[:min(len(city), int(secs // fx.Montage.EVERY) + 1)]
                 shot = (fx.Montage([c[0] for c in use], THEMES[theme]["top"]), "사진 출처는 설명란에 적었습니다", "\n".join(c[2] for c in use))
-            elif not shot and city and kind != "clip":            # 구가 정해지지 않은 장면: 장면마다 다른 사진
+            elif not shot and f["topic"] in NATION_TOPICS and 0 < i <= len(f["items"]):     # 사진이 없는 도시: 다른 도시 사진을 붙이지 않는다
+                shot = (fx.Skyline(_gradient(THEMES[theme]), i, THEMES[theme]["accent"], _drop(f)), None, "")
+            elif not shot and city and (kind != "clip" or f["topic"] in NATION_TOPICS):            # 구가 정해지지 않은 장면: 장면마다 다른 사진
                 c = city[i % len(city)]
                 shot = (fx.StagePhoto(c[0], THEMES[theme]["top"], secs), c[1], c[2])
             if shot:
                 scene.backdrop, scene.t0, on_screen = shot[0], 0.0, shot[1]
                 scene.cut = getattr(shot[0], "cut", 0.0)
-                shots += 1
-                credits += [c for c in shot[2].split("\n") if c not in credits]
+                shots += bool(shot[2])
+                credits += [c for c in shot[2].split("\n") if c and c not in credits]
             elif credit and credit not in credits:
                 credits.append(credit)
             scene.cap_at = tts.cue_times(scene.caps, audio, _spoken) or scene.cap_at   # 자막을 실제 말소리에 맞춤

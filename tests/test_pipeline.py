@@ -73,12 +73,20 @@ class StagePhotoTest(unittest.TestCase):
                          [None, "강남구", "구로구", "성동구", None, None])
         self.assertIsNone(curiosity._stage_region({**f, "topic": "gu_11680"}, 1))
 
+    def test_place_outside_seoul(self):
+        for label, want in (("서울 보통", curiosity.PHOTO_REGIONS[0]), ("성남시 분당구", "성남시"), ("경기 과천시 원문동", "과천시"),
+                            ("인천 서구", "인천"), ("부산 중구 남포동", "부산"), ("광주 남구 봉선동", "광주"), ("광주시", "광주시")):
+            self.assertEqual(curiosity._place(label), want)
+        f = {"topic": "capital_84", "items": [{"label": "인천 중구", "say": "인천 중구"}]}
+        self.assertEqual(curiosity._stage_region(f, 0), "인천")       # 서울 중구 사진이 나오면 안 된다
+
     def test_curated_photos(self):
         from pipeline import assets
         import json
         data = json.loads(assets.CURATED.read_text(encoding="utf-8"))
+        for g in curiosity.PHOTO_REGIONS + curiosity.CAPITAL_PHOTOS + curiosity.METRO_PHOTOS:
+            self.assertTrue(g in data or g in assets.ROMAN, g)
         for g, c in data.items():
-            self.assertIn(g, assets.ROMAN)
             self.assertTrue(assets.license_ok(c["license"]), g)
             self.assertTrue(c["page_url"].startswith("https://commons.wikimedia.org/"), g)
 
