@@ -26,6 +26,8 @@ from .regions import SEOUL
 
 FILE = DATA_DIR / "rent_gu.json"
 BIG_MIN = 50
+RENTAL_MIN, RENTAL_SHARE = 30, 0.95      # 새 계약이 이만큼 넘고 거의 모두 월세인 단지 = 임대 전용 건물(기업형 임대·행복주택 등) → 뺀다
+RULE = 2                # 제외 기준이 바뀌면 올린다 (옛 기준으로 만든 파일은 다시 모은다)
 BIG_SHARE = 0.2         # 한 단지가 그 구 새 계약의 이 비율을 넘으면 임대 단지 일괄 입주 등으로 보고 뺀다 (12-25 중랑구 월세 비중 86.5%)
 
 
@@ -69,7 +71,8 @@ def aggregate(rows: list[dict], sales: list, yms: list[str]) -> dict:
     per_gu = Counter(r["sgg_cd"] for r in rows)
     per_apt = Counter((r["sgg_cd"], r["umd"], r["apt_name"]) for r in rows)
     per_apt_wolse = Counter((r["sgg_cd"], r["umd"], r["apt_name"]) for r in rows if r["monthly"])
-    big = {k for k, n in per_apt.items() if n >= BIG_MIN and n > per_gu[k[0]] * BIG_SHARE}
+    big = {k for k, n in per_apt.items() if (n >= BIG_MIN and n > per_gu[k[0]] * BIG_SHARE)
+           or (n >= RENTAL_MIN and per_apt_wolse[k] >= n * RENTAL_SHARE)}
     ppp, wolse, homes = defaultdict(list), defaultdict(int), defaultdict(list)
     for r in rows:
         if (r["sgg_cd"], r["umd"], r["apt_name"]) in big:
@@ -92,7 +95,7 @@ def aggregate(rows: list[dict], sales: list, yms: list[str]) -> dict:
     top = {}
     for (code, umd, apt), n in per_apt.most_common():
         top.setdefault(SEOUL[code][0], []).append([f"{umd} {apt}", n, per_apt_wolse[(code, umd, apt)], round(n / per_gu[code] * 100, 1)])
-    return {"gus": gus, "top_complexes": {g: v[:3] for g, v in top.items()},
+    return {"rule": RULE, "gus": gus, "top_complexes": {g: v[:3] for g, v in top.items()},
             "excluded": [f"{SEOUL[c][0]} {u} {a} {per_apt[(c, u, a)]}건" for c, u, a in sorted(big)],
             "contracts": sum(len(v) for v in ppp.values()) + sum(wolse.values()), "renewals": renewals}
 
@@ -101,7 +104,7 @@ def load(end_ym: str) -> dict | None:
     if not FILE.exists():
         return None
     data = json.loads(FILE.read_text(encoding="utf-8"))
-    return data if data.get("end_ym") == end_ym and "excluded" in data else None      # excluded 가 없는 옛 파일은 다시 모은다
+    return data if data.get("end_ym") == end_ym and data.get("rule") == RULE else None
 
 
 def ensure(conn, cfg: dict, end_ym: str, yms: list[str], log=print) -> dict | None:

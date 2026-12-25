@@ -320,7 +320,7 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
                     outro="전세와 월세, 여러분은 어느 쪽인가요? 댓글로 알려 주세요.", low_word="가장 낮은 곳", unit="월세 비중",
                     title="월세 계약 비중이 가장 높은 구는? 서울 3D 지도",
                     tags=["월세", "전세", "서울아파트", "실거래가", "3D지도"],
-                    how="신고된 전월세 계약 가운데 월세가 있는 계약의 비중(보증부 월세 포함, 갱신으로 신고된 계약과 한 단지에 몰린 계약 제외)")
+                    how="신고된 전월세 계약 가운데 월세가 있는 계약의 비중(보증부 월세 포함, 갱신으로 신고된 계약과 임대 전용 건물로 보이는 단지 제외)")
             meta["kind"] = "전월세 실거래" if topic != "map3d_jeonse_ratio" else "전세·매매 실거래"
         else:
             raise ValueError(f"알 수 없는 주제 {topic}")
