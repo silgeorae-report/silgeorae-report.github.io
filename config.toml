@@ -29,6 +29,7 @@ max_new_posts_per_run = 8     # 하루 생성/갱신 상한 (구독 한도·스�
 min_trades_for_complex = 5    # 단지 페이지 생성 최소 거래 건수
 regenerate_growth = 0.15      # 거래 건수가 이 비율 이상 늘면 글을 다시 작성(갱신)
 prev_month_min_day = 25       # 지난달 구 리포트는 이번 달 이 날짜부터 (12-15: 15→25, 15일엔 84%·24일엔 97%만 신고돼 거래 감소로 잘못 읽힘)
+stale_refresh_per_run = 2     # 숫자가 지금 자료와 벌어진 옛 구 리포트를 실행마다 이만큼 다시 씀 (12-25: 늦은 신고·일괄 매각으로 9·10월분 30여 편이 벌어짐)
 llm_review = true             # 규칙 검사 통과 후 Claude 2차 검수 실행
 
 [quality]

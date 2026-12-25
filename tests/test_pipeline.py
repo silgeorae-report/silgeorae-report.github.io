@@ -4,7 +4,7 @@ import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from pipeline import collect, db, generate, qa, shorts, site
+from pipeline import analyze, collect, db, generate, qa, shorts, site
 from pipeline.config import load_config
 from pipeline.demo import make_trades
 from pipeline.write import FakeWriter
@@ -204,6 +204,32 @@ class EndToEndTest(unittest.TestCase):
             save("2026-12-25")
             self.assertEqual([p["slug"] for p in shorts.plan(conn, cfg)], [job["slug"]])
             self.assertNotIn(job["slug"], [j["slug"] for j in generate.plan(conn, cfg, date(2026, 12, 26))])
+            conn.close()
+
+    def test_old_report_rewritten_when_numbers_drift(self):
+        """옛 달 구 리포트도 숫자가 지금 자료와 벌어지면 다시 쓴다 (12-25: 9·10월분 28편)."""
+        self.assertEqual(generate.drift({"trade_count": "100건", "median_price": "10억원", "median_change": "+1.0%"},
+                                        {"trade_count": "104건", "median_price": "10억 1,000만원", "median_change": "+0.5%"}), [])
+        self.assertEqual(generate.drift({"trade_count": "185건", "median_price": "6억 9,500만원", "median_change": "-18.7%"},
+                                        {"trade_count": "139건", "median_price": "8억 7,500만원", "median_change": "+2.3%"}),
+                         ["거래 건수", "중위가", "중위가 방향"])
+        cfg = load_config()
+        with tempfile.TemporaryDirectory() as tmp:
+            conn = db.connect(Path(tmp) / "t.db")
+            db.upsert_trades(conn, make_trades(["11680"], today=date(2026, 12, 20)))
+            m = analyze.gu_monthly(conn, "11680", "강남구", "202608", "2026-09-26")
+            slug = generate.gu_slug("seoul", "gangnam", "202608")
+
+            def save(facts):
+                db.save_post(conn, {"slug": slug, "kind": "gu_monthly", "region_code": "11680", "title": "t",
+                                    "description": "d", "body_md": "b", "facts": facts,
+                                    "trade_count": m["trade_count"], "charts": [{"type": "gu_trend", "ym": "202608"}]})
+            save(m["facts"])
+            self.assertNotIn(slug, [j["slug"] for j in generate.plan(conn, cfg, date(2026, 12, 26))])
+            save(dict(m["facts"], trade_count="1건"))
+            jobs = generate.plan(conn, cfg, date(2026, 12, 26))
+            self.assertIn(slug, [j["slug"] for j in jobs])
+            self.assertLessEqual(len(jobs), cfg["generate"]["max_new_posts_per_run"])
             conn.close()
 
     def test_demo_pipeline(self):

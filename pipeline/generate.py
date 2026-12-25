@@ -1,5 +1,6 @@
 """무엇을 쓸지 정하고(plan), 쓰고, 검수하고, 저장한다(produce)."""
 import json
+import re
 from datetime import date
 
 from . import analyze, db, qa
@@ -21,6 +22,59 @@ def is_early(post, min_day: int) -> bool:
         return date.fromisoformat(json.loads(post["facts_json"])["as_of"][:10]) < ready
     except (KeyError, ValueError):
         return False
+
+
+def _num(text) -> float | None:
+    m = re.search(r"-?\d[\d,]*\.?\d*", str(text or ""))
+    return float(m.group().replace(",", "")) if m else None
+
+
+def _won(text) -> float | None:
+    """'14억 3,500만원' → 143500 (만원)."""
+    m = re.fullmatch(r"(?:(\d[\d,]*)억)?\s*(?:(\d[\d,]*)만)?원", str(text or "").strip())
+    if not m or not (m.group(1) or m.group(2)):
+        return None
+    return float((m.group(1) or "0").replace(",", "")) * 10000 + float((m.group(2) or "0").replace(",", ""))
+
+
+def drift(old: dict, new: dict) -> list[str]:
+    """이미 쓴 구 리포트의 숫자가 지금 자료와 '읽는 결론이 달라질 만큼' 벌어졌는지. 벌어진 항목 이름을 돌려준다.
+
+    12-25 점검: 9·10월분 48편 중 30여 편이 해당 — 늦게 신고된 거래(10월분은 11-15에 84%만 모임)와
+    일괄 매각(은평 9월 45건, 강서 36건, 도봉 10월 29건)이 원인. 은평 9월은 중위가 -18.7% → +2.3%로 뒤집힘."""
+    out = []
+    a, b = _num(old.get("trade_count")), _num(new.get("trade_count"))
+    if a and b and abs(b - a) / a >= 0.15:
+        out.append("거래 건수")
+    a, b = _won(old.get("median_price")), _won(new.get("median_price"))
+    if a and b and abs(b - a) / a >= 0.03:
+        out.append("중위가")
+    for key, gap, name in (("median_change", 2, "중위가 방향"), ("count_change", 10, "거래량 방향")):
+        a, b = _num(old.get(key)), _num(new.get(key))
+        if a is not None and b is not None and a * b < 0 and abs(a - b) > gap:
+            out.append(name)
+    if old.get("top_price") != new.get("top_price"):
+        out.append("최고가")
+    return out
+
+
+def stale_jobs(conn, regions: dict, skip: set, as_of: str = "") -> list[dict]:
+    """숫자가 벌어진 옛 구 리포트(모든 달)를 다시 쓸 작업으로. 많이 틀린 글부터."""
+    jobs = []
+    for post in conn.execute("SELECT * FROM posts WHERE kind = 'gu_monthly'").fetchall():
+        if post["slug"] in skip or post["region_code"] not in regions:
+            continue
+        ym = json.loads(post["charts"])[0]["ym"]
+        name = regions[post["region_code"]][0]
+        m = analyze.gu_monthly(conn, post["region_code"], name, ym, as_of)
+        if m is None:
+            continue
+        why = drift(json.loads(post["facts_json"]), m["facts"])
+        if why:
+            jobs.append({"kind": "gu_monthly", "slug": post["slug"], "sgg": post["region_code"], "gu": name,
+                         "ym": ym, "count": m["trade_count"], "why": why, "rank": (-len(why), ym)})
+    jobs.sort(key=lambda j: j["rank"])
+    return jobs
 
 
 def plan(conn, cfg, today: date) -> list[dict]:
@@ -71,7 +125,13 @@ def plan(conn, cfg, today: date) -> list[dict]:
                              "count": c["count"], "rank": (st * 2 + 1, False, -c["count"])})
 
     jobs.sort(key=lambda j: j["rank"])
-    return jobs[: g["max_new_posts_per_run"]]
+    # 3) 숫자가 벌어진 옛 구 리포트: 실행마다 몇 편씩 자리를 떼어 다시 쓴다 (새 글에 밀려 영영 안 고쳐지지 않게).
+    #    지난달분은 위 1)의 규칙(25일·거래 증가)이 맡는다.
+    limit = g["max_new_posts_per_run"]
+    stale = stale_jobs(conn, regions, {j["slug"] for j in jobs} | {
+        gu_slug(gslug, s_, analyze.prev_ym(cur, 1)) for _, s_ in regions.values()})
+    keep = min(len(stale), max(int(g.get("stale_refresh_per_run", 2)), limit - len(jobs)))
+    return jobs[: limit - keep] + stale[:keep]
 
 
 def build_material(conn, job: dict, as_of: str) -> dict | None:
