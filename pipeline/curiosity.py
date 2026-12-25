@@ -60,6 +60,7 @@ FLOOR_BANDS = [(1, 1, "1층", 1), (2, 4, "2~4층", 3), (5, 9, "5~9층", 5), (10,
 TOWER_MIN = 4                 # 층별 가격: 같은 단지·같은 면적 중개거래가 이만큼 넘는 묶음만
 TOWER_BAND_MIN = 30           # 층 구간마다 거래가 이만큼은 있어야 한다
 TOWER_NOTE = "건물 그림은 예시 · 같은 단지·같은 평수 보통 가격과의 차이"
+PHOTO_REGIONS = ["송파구", "성동구", "노원구", "양천구", "서대문구", "중구", "동작구", "강남구", "마포구"]      # 아파트·도심이 넓게 보이는 사진이 있는 구 (첫 화면·마무리 배경)
 PLAN_NOTE = "영상 속 평면 그림은 면적만 같은 축척으로 맞춘 것이고, 방 배치는 예시입니다."
 NUM = re.compile(r"\d+(?:[.,]\d+)*")
 
@@ -1442,6 +1443,20 @@ class Map3DScene(CardScene):
     """3D 지도 특집: 위에 이번 단계 카드, 아래에 구 경계 모양 기둥 지도. 단계마다 새 구가 솟아오르고 1위는 뜸을 들인다.
     훅은 이름을 가린 완성 지도를 미리 보여 준다 (어디가 가장 높은지는 끝까지 봐야 안다)."""
     MAP_Y = 560
+    cut = 0.0           # 새 구의 실제 사진을 크게 보여 주는 시간(초). produce() 가 사진이 있을 때만 넣는다
+
+    def events(self) -> list:
+        ev = super().events()
+        if self.cut and 0 <= self.stage < len(self.cards):       # 사진에서 지도로 넘어가는 소리
+            ev.append(((REVEAL_LAST if self.stage == len(self.cards) - 1 else 0.0) + self.cut, "whoosh"))
+        return ev
+
+    def _map_alpha(self, t: float) -> float:
+        """사진이 나오는 동안 지도를 숨긴다. 1위 장면은 공개 직전까지 지도를 보여 주다 사진으로 바뀐다."""
+        if not self.cut or not 0 <= self.stage < len(self.cards):
+            return 1.0
+        start = REVEAL_LAST if self.stage == len(self.cards) - 1 else 0.0
+        return 1.0 if t < start else max(0.0, min(1.0, (t - start - self.cut) / 0.3))
 
     def __init__(self, f: dict, stage: int, narration: str, seconds: float, theme: str, site_title: str):
         super().__init__(f, stage, narration, seconds, theme, site_title)
@@ -1480,7 +1495,7 @@ class Map3DScene(CardScene):
         angle = math.radians(deg)
         if self.hook:
             return self.relief.draw(self.h, angle, (), set())
-        at = REVEAL_LAST if self.stage == n - 1 else 0.25
+        at = (REVEAL_LAST if self.stage == n - 1 else 0.25) + self.cut
         k = ease((t - at) / 0.9)
         heights = {g: self.h[g] * (k if g in self.new else 1.0) for g in self.shown}
         lit = (self.new if len(self.new) <= 3 else set()) if self.stage < n else self.top3   # 여러 구가 한꺼번에 솟을 땐 강조 없이
@@ -1500,7 +1515,10 @@ class Map3DScene(CardScene):
         fr = self._base(t).convert("RGBA")
         fr.paste(self.q_small, (0, 330), self.q_small)
         n = len(self.cards)
-        fr.alpha_composite(self._map(t), (0, self.MAP_Y))
+        alpha = self._map_alpha(t)
+        if alpha > 0:
+            m = self._map(t)
+            fr.alpha_composite(m if alpha >= 1 else fx.faded(m, alpha), (0, self.MAP_Y))
         if self.stage < n:
             last = self.stage == n - 1
             fx.pop(fr, self.cards[self.stage], 440, t, REVEAL_LAST if last else 0.1, 0.45, 0.82)
@@ -1625,29 +1643,88 @@ def _locator(gu: str, th) -> tuple[Image.Image, Image.Image]:
 
 def _backdrop(conn, f: dict, slug: str, theme: str, work: Path, total: float):
     """움직이는 배경과 출처. 구별 편은 그 구의 사진, 서울 전체 주제는 절반은 무료 스톡 영상·절반은 직접 그린 야경.
-    지도·퀴즈는 화면이 복잡해 늘 야경. 자료를 못 받으면 야경으로 대신한다. (배경, 종류, 설명란 출처, 화면 출처)"""
+    (12-25 운영자 의견으로 지도·3D·퀴즈 편도 실사를 쓴다 — 예전엔 늘 그린 야경.)
+    자료를 못 받으면 야경으로 대신한다. (배경, 종류, 설명란 출처, 화면 출처)"""
     th = THEMES[theme]
     seed = int(hashlib.sha256(slug.encode()).hexdigest()[:8], 16)
     try:
-        if not (f.get("map") or f.get("map3d") or f.get("tower") or f.get("quiz")):
-            if f["topic"].startswith("gu_"):
-                path, short, full = assets.region_photo(conn, None, SEOUL[f["topic"][3:]][0], work)
-                im = load_photo(path, th)
-                if im is not None:
-                    return fx.PhotoBackdrop(im, total), "photo", full, short
-            elif f.get("photo_region"):       # 수도권 편: 대표 지역 사진 (없으면 아래 야경)
-                path, short, full = assets.region_photo(conn, None, f["photo_region"], work)
-                im = load_photo(path, th)
-                if im is not None:
-                    return fx.PhotoBackdrop(im, total), "photo", full, short
-            if not f["topic"].startswith("gu_"):       # 12-25 운영자 의견: 쓸 수 있는 사진·영상 자료는 최대한 넣는다 (예전엔 절반만 영상, 절반은 그린 야경)
-                path, short, full = assets.stock_clip(conn, slug, work)
-                clip = load_clip(path)
-                if clip is not None:
-                    return fx.ClipBackdrop(clip), "clip", full, short
+        if f["topic"].startswith("gu_"):
+            path, short, full = assets.region_photo(conn, None, SEOUL[f["topic"][3:]][0], work)
+            im = load_photo(path, th)
+            if im is not None:
+                return fx.PhotoBackdrop(im, total), "photo", full, short
+        elif f.get("photo_region"):       # 수도권 편: 대표 지역 사진 (없으면 아래 야경)
+            path, short, full = assets.region_photo(conn, None, f["photo_region"], work)
+            im = load_photo(path, th)
+            if im is not None:
+                return fx.PhotoBackdrop(im, total), "photo", full, short
+        if not f["topic"].startswith("gu_"):       # 12-25 운영자 의견: 쓸 수 있는 사진·영상 자료는 최대한 넣는다 (예전엔 절반만 영상, 절반은 그린 야경)
+            path, short, full = assets.stock_clip(conn, slug, work)
+            clip = load_clip(path)
+            if clip is not None:
+                return fx.ClipBackdrop(clip), "clip", full, short
+            # 영상을 못 받으면 아파트가 보이는 서울 사진. 답(상위 3곳)이 되는 구는 피한다
+            names = " ".join(it["label"] for it in f["items"][-3:])
+            pool = [g for g in PHOTO_REGIONS if g not in names]
+            path, short, full = assets.region_photo(conn, None, pool[seed % len(pool)], work)
+            im = load_photo(path, th)
+            if im is not None:
+                return fx.PhotoBackdrop(im, total), "photo", full, short
     except Exception as e:      # 배경 때문에 영상 제작이 멈추지 않게
         print(f"[curiosity] 배경 자료 건너뜀: {type(e).__name__}")
     return fx.Skyline(_gradient(th), seed, th["accent"], _drop(f)), "skyline", None, None
+
+
+def _stage_region(f: dict, stage: int) -> str | None:
+    """이 장면이 말하는 서울의 구 (사진을 고를 때 쓴다). 여러 구가 함께 나오면 대본이 이름을 부르는 구."""
+    if not 0 <= stage < len(f["items"]) or f["topic"] in NATION_TOPICS or f["topic"].startswith("gu_") or f.get("quiz"):
+        return None
+    it = f["items"][stage]
+    if it.get("new"):
+        return next((g for g in it["new"] if g in it["say"]), None)
+    hit = next((g for g in SEOUL_GU if it["label"].startswith(g)), None)
+    if hit:
+        return hit
+    said = [(it["say"].find(g), g) for g in SEOUL_GU if g in it["say"]]      # 단지 순위 편: '5위, 성동구 ○○' 의 구
+    return min(said)[1] if said else None
+
+
+def _stage_photo(conn, f: dict, stage: int, theme: str, secs: float, work: Path):
+    """장면별 실제 사진 배경: (배경, 화면 출처, 설명란 출처) 또는 None. 사진 때문에 영상 제작이 멈추지 않게 한다."""
+    region = _stage_region(f, stage)
+    if not region:
+        return None
+    try:
+        path, short, full = assets.region_photo(conn, None, region, work)
+        if path is None:
+            return None
+        with Image.open(path) as im:
+            im.load()
+            cut = min(1.5, secs * 0.34) if f.get("map3d") else 0.0
+            start = REVEAL_LAST if stage == len(f["items"]) - 1 else 0.0
+            return fx.StagePhoto(im, THEMES[theme]["top"], secs, cut, start), f"{region} {short}", f"{region} {full}"
+    except Exception as e:
+        print(f"[curiosity] {region} 사진 건너뜀: {type(e).__name__}")
+        return None
+
+
+def _city_photos(conn, f: dict, slug: str, work: Path) -> list:
+    """서울 여러 곳의 사진 [(그림, 화면 출처, 설명란 출처)]. 답(상위 3곳)이 되는 구는 뺀다. 구별·수도권 편은 빈 목록."""
+    if f["topic"].startswith("gu_") or f.get("photo_region") or f["topic"] in NATION_TOPICS:
+        return []
+    names = " ".join(it["label"] for it in f["items"][-3:])
+    pool = [g for g in PHOTO_REGIONS if g not in names]
+    k = int(hashlib.sha256(slug.encode()).hexdigest()[:8], 16) % len(pool)
+    out = []
+    for g in (pool[k:] + pool[:k])[:6]:
+        try:
+            path, short, full = assets.region_photo(conn, None, g, work)
+            if path is not None:
+                with Image.open(path) as im:
+                    out.append((im.convert("RGB"), f"{g} {short}", f"{g} {full}"))
+        except Exception as e:
+            print(f"[curiosity] {g} 사진 건너뜀: {type(e).__name__}")
+    return out
 
 
 def scene_for(f: dict, stage: int, *a):
@@ -1695,12 +1772,28 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
             raise ValueError(f"영상 길이 {total:.1f}초 > {s['max_seconds']}초")
         segs, offset = [], 0.0
         back, kind, credit, credit_short = _backdrop(conn, f, slug, theme, work, total)
+        credits, shots = [], 0
+        city = _city_photos(conn, f, slug, work)
         for i, (text, audio, secs) in enumerate(parts):
             scene = scene_for(f, i - 1, text, secs, theme, site["title"])
-            scene.backdrop, scene.t0 = back, offset
+            scene.backdrop, scene.t0, on_screen = back, offset, credit_short
+            shot = _stage_photo(conn, f, i - 1, theme, secs, work)
+            if not shot and len(city) > 1 and i == 0:            # 첫 화면: 여러 동네 사진이 빠르게 바뀐다
+                use = city[:min(len(city), int(secs // fx.Montage.EVERY) + 1)]
+                shot = (fx.Montage([c[0] for c in use], THEMES[theme]["top"]), "사진 출처는 설명란에 적었습니다", "\n".join(c[2] for c in use))
+            elif not shot and city and kind != "clip":            # 구가 정해지지 않은 장면: 장면마다 다른 사진
+                c = city[i % len(city)]
+                shot = (fx.StagePhoto(c[0], THEMES[theme]["top"], secs), c[1], c[2])
+            if shot:
+                scene.backdrop, scene.t0, on_screen = shot[0], 0.0, shot[1]
+                scene.cut = getattr(shot[0], "cut", 0.0)
+                shots += 1
+                credits += [c for c in shot[2].split("\n") if c not in credits]
+            elif credit and credit not in credits:
+                credits.append(credit)
             scene.cap_at = tts.cue_times(scene.caps, audio, _spoken) or scene.cap_at   # 자막을 실제 말소리에 맞춤
-            if credit_short:
-                ImageDraw.Draw(scene.bg).text((60, H - 110), credit_short[:60], font=font(26, False),
+            if on_screen:
+                ImageDraw.Draw(scene.bg).text((60, H - 110), on_screen[:60], font=font(26, False),
                                               fill=THEMES[theme]["muted"])
             if i == 0:
                 scene.frame(secs - 0.1, 0.0).save(out_dir / f"{slug}.jpg", quality=90)
@@ -1717,8 +1810,8 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
     conn.execute(
         """INSERT OR REPLACE INTO videos (slug, title, description, tags, seconds, status,
                created_at, updated_at, variant) VALUES (?, ?, ?, ?, ?, 'rendered', ?, ?, ?)""",
-        (slug, sc["title"], sc["description"] + (f"\n\n{credit}" if credit else ""), json.dumps(sc["tags"], ensure_ascii=False), round(total, 1), ts, ts,
-         json.dumps({"format": "curiosity", "topic": topic, "fx": "v2", "backdrop": kind,
+        (slug, sc["title"], sc["description"] + ("\n\n" + "\n".join(credits) if credits else ""), json.dumps(sc["tags"], ensure_ascii=False), round(total, 1), ts, ts,
+         json.dumps({"format": "curiosity", "topic": topic, "fx": "v2", "backdrop": kind, "photos": shots,
                      "plan": any(it.get("plan") for it in f["items"]), "map3d": bool(f.get("map3d")), "tower": bool(f.get("tower"))}, ensure_ascii=False)))
     conn.commit()
     return slug

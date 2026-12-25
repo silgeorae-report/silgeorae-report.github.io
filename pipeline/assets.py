@@ -140,11 +140,27 @@ def _days_ago(n: int) -> str:
     return (datetime.now(timezone.utc) - timedelta(days=n)).replace(microsecond=0).isoformat()
 
 
+CURATED = Path(__file__).resolve().parent.parent / "data" / "photos.json"
+
+
+def curated(region: str) -> dict | None:
+    """눈으로 보고 고른 구별 사진 (12-25). 자동 검색 결과보다 먼저 쓴다."""
+    try:
+        return json.loads(CURATED.read_text(encoding="utf-8")).get(region)
+    except (OSError, ValueError):
+        return None
+
+
 def region_photo(conn, writer, region: str, out_dir: Path) -> tuple[Path | None, str | None, str | None]:
     """(사진 파일, 화면용 출처 한 줄, 설명란용 출처) 를 돌려준다. 없으면 (None, None, None)."""
     conn.executescript(SCHEMA)
     key = f"region:{region}"
     row = conn.execute("SELECT * FROM assets WHERE key = ?", (key,)).fetchone()
+    if (c := curated(region)) and (row is None or row["page_url"] != c["page_url"]):
+        conn.execute("INSERT OR REPLACE INTO assets VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                     (key, c["file_url"], c["page_url"], c["license"], c["artist"], c["title"], "ok", db.now_iso()))
+        conn.commit()
+        row = conn.execute("SELECT * FROM assets WHERE key = ?", (key,)).fetchone()
     stale = row is not None and row["status"] == "none" and row["fetched_at"] < _days_ago(7)
     if row is None or stale:      # 'none' 은 일주일 뒤 다시 찾는다 (새 출처가 생길 수 있음)
         if not hasattr(writer, "_call"):     # 시험용 작성기: 외부 검색을 하지 않는다
@@ -200,7 +216,7 @@ def _download_photo(row, out_dir: Path) -> tuple[Path | None, str | None, str | 
             else "Wikimedia Commons")
     lic = "공공누리 제1유형" if row["license"] == "KOGL Type 1" else row["license"]
     short = f"사진: {row['artist']} / {'Pixabay' if site == 'Pixabay' else lic}"
-    full = f"배경 사진: {row['artist']}, {lic}, {site} ({page})"
+    full = f"배경 사진: {row['artist']}, {lic}, {site} ({page}), 크기·밝기 조정"
     return path, short, full
 
 

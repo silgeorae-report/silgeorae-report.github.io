@@ -12,7 +12,7 @@ import wave
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 from .motion import counting, ease
 from .render import H, W
@@ -170,6 +170,72 @@ class PhotoBackdrop:
         s = 1 + 0.10 * p
         x0 = (self.im.width - W / s) * p
         return self.im.transform((W, H), Image.AFFINE, (1 / s, 0, x0, 0, 1 / s, (H - H / s) / 2), Image.BILINEAR)
+
+
+def _veil(im: Image.Image, top, least: float, bright: float) -> Image.Image:
+    """글자가 읽히게 어둡게 덮는다. 하얀 사진일수록 더 덮어 평균 밝기를 bright 근처로 맞춘다."""
+    mean = float(np.asarray(im.resize((32, 57)).convert("L")).mean())
+    return Image.blend(im, Image.new("RGB", im.size, top), max(least, min(0.8, 1 - bright / max(mean, 1.0))))
+
+
+class StagePhoto:
+    """장면 하나의 배경: 그 장면이 말하는 곳의 실제 사진 (12-25 운영자 의견 '영상이 단조롭다, 실제 사진이 들어가야 한다').
+    화면 전체에는 같은 사진을 흐리고 어둡게 깔고, cut 초 동안은 가운데에 선명한 사진을 크게 보여 준 뒤 어둡게 물러난다."""
+    Y, HEIGHT = 560, 1000        # 선명한 사진이 놓이는 자리 (3D 지도와 같은 자리)
+
+    def __init__(self, photo: Image.Image, top, secs: float, cut: float = 0.0, start: float = 0.0, rest: float = 0.3):
+        self.secs, self.cut, self.start, self.rest = max(secs, 0.5), cut, start, rest
+        im = photo.convert("RGB")
+        s = max(W / im.width, H / im.height)
+        full = im.resize((int(im.width * s) + 1, int(im.height * s) + 1), Image.BILINEAR)
+        x = (full.width - W) // 2
+        full = full.crop((x, 0, x + W, H)).filter(ImageFilter.GaussianBlur(22 if cut else 3))
+        self.base = _veil(full, top, 0.6 if cut else 0.52, 60)
+        s = max(W * 1.15 / im.width, self.HEIGHT * 1.06 / im.height)
+        self.panel = im.resize((int(im.width * s) + 1, int(im.height * s) + 1), Image.LANCZOS)
+        edge = np.minimum(1.0, np.minimum(np.arange(self.HEIGHT), np.arange(self.HEIGHT)[::-1]) / 60.0)      # 위아래 가장자리를 배경에 녹인다
+        self.mask = np.repeat((edge * 255)[:, None], W, axis=1)
+
+    def at(self, t: float) -> Image.Image:
+        fr = self.base.copy()
+        if not self.cut or t < self.start:
+            return fr
+        k = clamp((t - self.start) / 0.18)
+        out = clamp((t - self.start - self.cut) / 0.35)
+        k = k * (1 - out) + self.rest * out
+        q = clamp((t - self.start) / max(self.secs - self.start, 0.5))
+        room = min(self.panel.width - W, 260)        # 가운데를 중심으로 천천히 옆으로 흐른다
+        x = (self.panel.width - W) // 2 - room / 2 + room * q
+        y = (self.panel.height - self.HEIGHT) / 2
+        crop = self.panel.transform((W, self.HEIGHT), Image.AFFINE, (1, 0, x, 0, 1, y), Image.BILINEAR)
+        fr.paste(crop, (0, self.Y), Image.fromarray((self.mask * k).astype(np.uint8)))
+        return fr
+
+
+class Montage:
+    """첫 화면 배경: 서울 여러 곳의 실제 사진이 EVERY 초마다 바뀐다. 사진마다 천천히 다가온다."""
+    EVERY, FADE = 1.5, 0.2
+
+    def __init__(self, photos: list, top):
+        self.ims = []
+        for im in photos:
+            im = im.convert("RGB")
+            s = max(W / im.width, H / im.height)
+            im = im.resize((int(im.width * s) + 1, int(im.height * s) + 1), Image.LANCZOS)
+            x = (im.width - W) // 2
+            self.ims.append(_veil(im.crop((x, 0, x + W, H)), top, 0.45, 80))
+
+    def _one(self, i: int, t: float) -> Image.Image:
+        s = 1.02 + 0.05 * t
+        return self.ims[i % len(self.ims)].transform(
+            (W, H), Image.AFFINE, (1 / s, 0, (W - W / s) / 2, 0, 1 / s, (H - H / s) / 2), Image.BILINEAR)
+
+    def at(self, t: float) -> Image.Image:
+        i, u = int(t // self.EVERY), t % self.EVERY
+        fr = self._one(i, u)
+        if i and u < self.FADE:
+            fr = Image.blend(self._one(i - 1, self.EVERY + u), fr, u / self.FADE)
+        return fr
 
 
 class ClipBackdrop:

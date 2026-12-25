@@ -57,6 +57,43 @@ class CollectTest(unittest.TestCase):
         self.assertEqual(collect.recent_months(3, date(2026, 2, 10)), ["202602", "202601", "202512"])
 
 
+from pipeline import curiosity
+
+
+class StagePhotoTest(unittest.TestCase):
+    """장면마다 그 구의 실제 사진 (12-25)."""
+
+    def test_stage_region(self):
+        f = {"topic": "map3d_jeonse", "items": [
+            {"label": "아래쪽 12개 구", "say": "가장 좁은 곳은 강남구", "new": ["서초구", "강남구"]},
+            {"label": "구로구", "say": "3위 구로구"},
+            {"label": "갤러리아포레", "say": "5위, 성동구 갤러리아포레"},
+            {"label": "1층", "say": "먼저 1층"}]}
+        self.assertEqual([curiosity._stage_region(f, i) for i in range(-1, 5)],
+                         [None, "강남구", "구로구", "성동구", None, None])
+        self.assertIsNone(curiosity._stage_region({**f, "topic": "gu_11680"}, 1))
+
+    def test_curated_photos(self):
+        from pipeline import assets
+        import json
+        data = json.loads(assets.CURATED.read_text(encoding="utf-8"))
+        for g, c in data.items():
+            self.assertIn(g, assets.ROMAN)
+            self.assertTrue(assets.license_ok(c["license"]), g)
+            self.assertTrue(c["page_url"].startswith("https://commons.wikimedia.org/"), g)
+
+    def test_backdrops_change(self):
+        from PIL import Image
+        from pipeline import fx
+        a, b = Image.new("RGB", (1600, 1000), "red"), Image.new("RGB", (1600, 1000), "blue")
+        m = fx.Montage([a, b], (0, 0, 0))
+        self.assertEqual(m.at(0.5).size, (fx.W, fx.H))
+        self.assertNotEqual(m.at(0.5).getpixel((500, 900)), m.at(fx.Montage.EVERY + 0.5).getpixel((500, 900)))
+        st = fx.StagePhoto(a, (0, 0, 0), 5.0, cut=1.5, start=1.0)
+        px = [st.at(t).getpixel((500, 1000))[0] for t in (0.5, 2.0, 4.5)]
+        self.assertTrue(px[1] > px[2] > px[0] - 1, px)      # 공개 때 선명하게, 지도가 나오면 물러난다
+
+
 class QATest(unittest.TestCase):
     cfg = load_config()
     facts = {"region": "강남구", "trade_count": "120건", "median_price": "25억 3,000만원", "as_of": "2026-11-14"}
