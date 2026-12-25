@@ -902,6 +902,54 @@ class Map3DTopicTest(unittest.TestCase):
         with mock.patch.object(curiosity, "_rows", return_value=[r for r in rows if r[5] < 20]):
             self.assertIsNone(curiosity.facts_for(None, "floor_tower", "202610"))      # 층 구간 하나라도 거래가 모자라면 만들지 않는다
 
+    def test_rent_collect_and_topics(self):
+        import os
+        import json as _json
+        from unittest import mock
+        from pipeline import collect, curiosity, rent
+        from pipeline.regions import SEOUL
+        cfg = load_config()
+
+        def item(name, area, deposit, monthly, kind, ym=("2026", "9")):
+            return (f"<item><aptNm>{name}</aptNm><umdNm>가동</umdNm><excluUseAr>{area}</excluUseAr><dealYear>{ym[0]}</dealYear>"
+                    f"<dealMonth>{ym[1]}</dealMonth><deposit>{deposit}</deposit><monthlyRent>{monthly}</monthlyRent>"
+                    f"<contractType>{kind}</contractType></item>")
+        xml = ("<response><header><resultCode>000</resultCode></header><body><items>"
+               + item("A", "84.95", "50,000", "0", "신규") + item("A", "84.95", "30,000", "0", "갱신")
+               + item("A", "84.95", "10,000", "150", " ") + "</items><totalCount>3</totalCount></body></response>")
+        rows, total = rent.parse_items(xml, "11680")
+        self.assertEqual((total, [(r["deposit"], r["monthly"], r["renewal"]) for r in rows]),
+                         (3, [(50000, 0, False), (30000, 0, True), (10000, 150, False)]))
+        with self.assertRaises(collect.CollectError):
+            rent.parse_items("<r><returnAuthMsg>서비스 접근거부</returnAuthMsg></r>", "11680")
+        sales = [("11680", "가동", "A", 84.95, 100000, 5, 2010, "2026-09-01", "중개거래")]
+        g = rent.aggregate(rows, sales, ["202609"])
+        self.assertEqual(g["gus"]["강남구"]["ratio"], 50.0)          # 갱신 3억은 빼고 5억 ÷ 10억
+        self.assertEqual((g["gus"]["강남구"]["jeonse_n"], g["gus"]["강남구"]["wolse_n"], g["renewals"]), (1, 1, 1))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            conn = self._conn(tmp)
+            f_json = Path(tmp) / "rent_gu.json"
+            with mock.patch.object(rent, "FILE", f_json):
+                self.assertIsNone(curiosity.facts_for(conn, "map3d_jeonse", "202610"))       # 자료가 없으면 만들지 않는다
+                gus = {name: {"jeonse_n": 100 + i, "wolse_n": 80 + 3 * i, "jeonse_ppp": 1500 + 60 * i, "ratio": 40.0 + i * 1.3,
+                              "ratio_homes": 30} for i, (name, _) in enumerate(SEOUL.values())}
+                f_json.write_text(_json.dumps({"end_ym": "202610", "gus": gus}, ensure_ascii=False), encoding="utf-8")
+                for topic in sorted(curiosity.RENT_TOPICS):
+                    f = curiosity.facts_for(conn, topic, "202610")
+                    self.assertIsNotNone(f, topic)
+                    f["topic"] = topic
+                    self.assertEqual(curiosity.check(f, curiosity.script(f, "https://x/"), cfg["quality"]["banned_phrases"]), [])
+                    self.assertIn("갱신으로 신고된 계약 제외", f["desc"])
+                self.assertIsNone(curiosity.facts_for(conn, "map3d_jeonse", "202611"))       # 다른 기간 자료는 쓰지 않는다
+                # 구 하나라도 수집에 실패하면 저장하지 않는다
+                f_json.unlink()
+                with mock.patch.dict(os.environ, {"DATA_GO_KR_KEY": "test"}), \
+                        mock.patch.object(collect, "fetch_month", side_effect=collect.CollectError("HTTP 500")):
+                    self.assertIsNone(rent.ensure(conn, cfg, "202610", ["202608", "202609", "202610"], log=lambda *_: None))
+                self.assertFalse(f_json.exists())
+            conn.close()
+
     def test_capital_topics(self):
         from pipeline import curiosity, nation
         cfg = load_config()

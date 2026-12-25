@@ -38,7 +38,7 @@ BAND = (80.0, 86.0)           # 국민평형: 전용 84㎡ 안팎 (㎡)
 # 만들 순서. 같은 끝 달 안에서 한 바퀴 돌면 다음 끝 달(다음 달)에 다시 처음부터.
 # 12-13 운영자 의견('실거래가를 그대로 주기보다 흥미를 끄는 관점을') → 내 돈·내 집에 대입되는 관점 3개를 앞에 추가
 TOPICS = ["money_area", "same_home_gap", "first_floor", "price_quiz", "budget_1", "budget_map", "outside_seoul_dong", "priciest_dong", "most_traded", "metro_dong", "pyeong84",
-          "old_vs_new", "budget_5", "budget_3", "map3d_space", "floor_tower", "capital_space", "map3d_volume", "capital_84", "map3d_rise", "top_deals", "cheapest_dong"]
+          "old_vs_new", "budget_5", "budget_3", "map3d_space", "floor_tower", "map3d_jeonse", "capital_space", "map3d_volume", "map3d_jeonse_ratio", "capital_84", "map3d_rise", "map3d_wolse", "top_deals", "cheapest_dong"]
 # map3d_*: 3D 지도 특집 (12-25 운영자 요청 — 월 1회 타임랩스로만 쓰던 3D 지도를 다른 관점에도). 지도형이 조회·시청 지속 모두 가장 좋았음     # 12-20: 내 예산에 대입되는 편을 순위 편보다 먼저
 # 구별 관점 편: '10억으로 ○○구에서 몇 평?' — 서울 전체 주제와 번갈아 나가 주제가 바닥나지 않게 한다
 _GU_FIRST = ["11680", "11320", "11710", "11350", "11200", "11500", "11440", "11380", "11740", "11530"]   # 10억 크기가 뚜렷이 갈리고 거래가 많은 구부터
@@ -51,6 +51,8 @@ QUIZ_MIN_TRADES = 10          # 가격 퀴즈 후보: 3개월 거래가 이만�
 REVEAL_LAST = 0.55            # 마지막(1위) 카드 공개까지 뜸 들이는 시간(초)
 QUIZ_PAUSE = 3.0              # 가격 퀴즈 문제 장면 끝의 카운트다운(초, 내레이션 없음)
 NATION_TOPICS = {"outside_seoul_dong", "metro_dong", "capital_space", "capital_84"}
+RENT_TOPICS = {"map3d_jeonse", "map3d_jeonse_ratio", "map3d_wolse"}      # data/rent_gu.json (pipeline/rent.py) 이 필요한 주제
+JEONSE = 50000                # '5억 전세로 몇 평' 기준 보증금(만원)
 CAPITAL_MIN = 60              # 수도권 비교: 3개월 거래가 이만큼 넘는 시·구만 (국민평형은 CAPITAL_MIN_84)
 CAPITAL_MIN_84 = 20   # data/nation_dong.json (pipeline/nation.py) 이 필요한 주제
 # floor_tower: 3D 건물 첫 편 (12-25 운영자 요청 — 3D를 지도 말고 건물에도). 아파트 한 동을 세우고 층 구간마다 가격 차이를 칠한다
@@ -281,6 +283,45 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
                 title="1년 새 평당가가 가장 많이 오른 구는? 서울 3D 지도",
                 tags=["아파트값상승률", "서울아파트", "실거래가", "부동산", "3D지도"],
                 how="구별 전용면적 평당 거래가 중간값을 1년 전 같은 석 달과 견준 변화율. 거래된 집의 면적·단지 구성이 달라진 영향도 섞여 있어 같은 집의 값 변화와는 다른 값")
+        elif topic in RENT_TOPICS:
+            from . import rent
+            data = rent.load(end_ym)
+            if not data:
+                return None
+            gus = data["gus"]
+            if topic == "map3d_jeonse":
+                vals = {g: JEONSE / d["jeonse_ppp"] for g, d in gus.items() if d["jeonse_n"] >= MIN_GU_TRADES}
+                text = {g: f"전용 {a:.1f}평" for g, a in vals.items()}
+                meta = dict(
+                    question="5억 전세로 가장 넓게 살 수 있는 구는?", short="5억 전세로 몇 평? 3D 지도",
+                    intro="5억 전세로 살 수 있는 넓이를 서울 지도 위에 높이로 세워 봤습니다. 가장 넓은 곳은 어디일까요?",
+                    outro="여러분 동네는 5억 전세로 몇 평일까요? 댓글로 알려 주세요.", low_word="가장 좁은 곳", unit="넓이",
+                    title="5억 전세로 가장 넓게 살 수 있는 구는? 서울 3D 지도",
+                    tags=["전세", "서울전세", "아파트전세", "실거래가", "3D지도"],
+                    how="구별 전용면적 평당 전세 보증금 중간값으로 5억을 나눈 넓이(전용면적 기준, 갱신으로 신고된 계약 제외)")
+            elif topic == "map3d_jeonse_ratio":
+                vals = {g: d["ratio"] for g, d in gus.items() if d["ratio"] is not None and d["ratio_homes"] >= MIN_GU_TRADES}
+                text = {g: f"{x:.1f}%" for g, x in vals.items()}
+                meta = dict(
+                    question="전세가 집값에 가장 가까운 구는?", short="구별 전세가율 3D 지도",
+                    intro="같은 아파트, 같은 평수에서 전세가 집값의 몇 퍼센트인지 서울 지도 위에 높이로 세워 봤습니다. 가장 높은 구는 어디일까요?",
+                    outro="여러분 동네 전세는 집값의 몇 퍼센트일까요? 댓글로 알려 주세요.", low_word="가장 낮은 곳", unit="전세가율",
+                    title="전세가 집값에 가장 가까운 구는? 서울 전세가율 3D 지도",
+                    tags=["전세가율", "전세", "서울아파트", "실거래가", "3D지도"],
+                    how=("같은 단지·같은 전용면적에서 전세와 매매가 모두 있었던 집들의 전세가율(전세 보증금 중간값을 매매가 중간값으로 나눈 비율)을 "
+                         "구별 중간값으로 낸 것(갱신으로 신고된 계약 제외)"))
+            else:
+                vals = {g: d["wolse_n"] / (d["wolse_n"] + d["jeonse_n"]) * 100 for g, d in gus.items()
+                        if d["wolse_n"] + d["jeonse_n"] >= MIN_GU_TRADES * 3}
+                text = {g: f"{x:.1f}%" for g, x in vals.items()}
+                meta = dict(
+                    question="월세 계약 비중이 가장 높은 구는?", short="구별 월세 비중 3D 지도",
+                    intro="새로 맺은 아파트 전월세 계약 가운데 월세가 얼마나 되는지 서울 지도 위에 높이로 세워 봤습니다. 가장 높은 구는 어디일까요?",
+                    outro="전세와 월세, 여러분은 어느 쪽인가요? 댓글로 알려 주세요.", low_word="가장 낮은 곳", unit="월세 비중",
+                    title="월세 계약 비중이 가장 높은 구는? 서울 3D 지도",
+                    tags=["월세", "전세", "서울아파트", "실거래가", "3D지도"],
+                    how="신고된 전월세 계약 가운데 월세가 있는 계약의 비중(보증부 월세 포함, 갱신으로 신고된 계약 제외)")
+            meta["kind"] = "전월세 실거래" if topic != "map3d_jeonse_ratio" else "전세·매매 실거래"
         else:
             raise ValueError(f"알 수 없는 주제 {topic}")
         ranked = sorted(vals, key=lambda g: vals[g])            # 낮은 값 → 높은 값
@@ -314,7 +355,7 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
             period=period, map3d={"h": heights, "text": text, "unit": meta["unit"]},
             question=meta["question"], short=meta["short"], intro=meta["intro"], items=items, outro=meta["outro"],
             title=meta["title"], tags=meta["tags"],
-            desc=(f"{period} 서울 아파트 매매 실거래를 구 경계 모양의 3D 지도에 높이로 나타냈습니다"
+            desc=(f"{period} 서울 아파트 {meta.get('kind', '매매 실거래')}를 구 경계 모양의 3D 지도에 높이로 나타냈습니다"
                   f"(거래 {MIN_GU_TRADES}건 이상인 구). 높이는 {meta['how']}입니다. "
                   f"1위 {top} {text[top]}, {meta['low_word']} {low} {text[low]}. "
                   f"{MAP_ATTRIBUTION}."))
@@ -1724,6 +1765,9 @@ def produce_due(conn, cfg, out_dir: Path, today: date | None = None, fill_gap: b
         if topic in NATION_TOPICS:
             from . import nation
             nation.ensure(cfg, end, _period(end)[0], log=print)
+        if topic in RENT_TOPICS:
+            from . import rent
+            rent.ensure(conn, cfg, end, _period(end)[0], log=print)
         if not facts_for(conn, topic, end):
             continue
         try:

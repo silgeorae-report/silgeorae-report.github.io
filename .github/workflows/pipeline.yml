@@ -6,10 +6,10 @@ on:
   workflow_dispatch:         # Actions 탭에서 수동 실행
     inputs:
       mode:
-        description: "all = 전체 실행, build = 사이트만 다시 빌드·배포 (콘텐츠 생성·업로드 없음)"
+        description: "all = 전체 실행, build = 사이트만 다시 빌드·배포, extra = 특집 재료(서울 밖·전월세) 수집 후 빌드 (둘 다 콘텐츠 생성·업로드 없음)"
         default: all
         type: choice
-        options: [all, build]
+        options: [all, build, extra]
       force:
         description: "같은 날(KST) 이미 all 실행이 끝났어도 다시 실행 (두 번 발행됨)"
         default: false
@@ -108,6 +108,7 @@ jobs:
           git config user.email "pipeline-bot@users.noreply.github.com"
           git add data/pipeline.db data/last_run.json
           [ -f data/nation_dong.json ] && git add data/nation_dong.json
+          [ -f data/rent_gu.json ] && git add data/rent_gu.json
           [ -f data/playbook.json ] && git add data/playbook.json
           # build 모드는 다른 메시지로 (gate 가 'daily update' 만 오늘 실행으로 셈)
           if [ "${{ inputs.mode || 'all' }}" = "all" ]; then msg="data: daily update"; else msg="data: site rebuild"; fi

@@ -90,7 +90,7 @@ def parse_items(xml_text: str, sgg_cd: str) -> tuple[list[dict], int]:
 
 
 def fetch_month(endpoint: str, sgg_cd: str, ym: str, api_key: str | None = None,
-                session: requests.Session | None = None) -> list[dict]:
+                session: requests.Session | None = None, parse=None) -> list[dict]:
     api_key = api_key or os.environ.get("DATA_GO_KR_KEY")
     if not api_key:
         raise CollectError("DATA_GO_KR_KEY 환경변수가 없습니다.")
@@ -115,7 +115,7 @@ def fetch_month(endpoint: str, sgg_cd: str, ym: str, api_key: str | None = None,
             if attempt == 2:
                 raise CollectError(f"HTTP {resp.status_code}")
             time.sleep(2 ** attempt)
-        batch, total = parse_items(resp.text, sgg_cd)
+        batch, total = (parse or parse_items)(resp.text, sgg_cd)
         rows.extend(batch)
         if page * per >= total or not batch:
             return rows

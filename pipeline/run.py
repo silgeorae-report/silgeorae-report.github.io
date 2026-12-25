@@ -132,6 +132,29 @@ def do_generate(conn, cfg, summary, fake=False):
         raise RuntimeError(f"계획된 {len(jobs)}건 중 발행 0건 — 확인 필요")
 
 
+def do_extra(conn, cfg, summary):
+    """특집 재료: 서울 밖 매매(nation)·서울 전월세(rent). 기간(최근 3개월)이 바뀌면 한 번만 모은다. 실패해도 발행은 계속한다.
+    주제 차례와 상관없이 미리 모아 두어 다음 날 점검에서 누락을 확인할 수 있게 한다."""
+    from . import curiosity, nation, rent
+    end = curiosity.default_end()
+    yms = curiosity._period(end)[0]
+    try:
+        nd = nation.ensure(cfg, end, yms, log=log)
+        if nd:
+            summary["nation"] = {"end_ym": end, "trades": nd["trades"], "dongs": len(nd["dongs"]),
+                                 "codes_empty": nd["codes_empty"], "failed": len(nd.get("failed", []))}
+    except Exception as e:
+        summary["nation"] = {"error": f"{type(e).__name__}: {e}"[:300]}
+        log(f"  서울 밖 수집 실패: {e}")
+    try:
+        rd = rent.ensure(conn, cfg, end, yms, log=log)
+        summary["rent"] = ({"end_ym": end, "contracts": rd["contracts"], "renewals": rd["renewals"], "gus": len(rd["gus"])}
+                           if rd else {"error": "자료 없음 (실행 기록 확인)"})
+    except Exception as e:
+        summary["rent"] = {"error": f"{type(e).__name__}: {e}"[:300]}
+        log(f"  전월세 수집 실패: {e}")
+
+
 def do_shorts(conn, cfg, summary, fake=False, tts_override=None):
     from . import shorts, youtube
     from .write import ClaudeWriter, FakeWriter
@@ -177,18 +200,8 @@ def do_shorts(conn, cfg, summary, fake=False, tts_override=None):
 
     # 호기심 특집 ('1억으로 서울에서 살 수 있는 아파트는?' 등): 며칠에 한 편, 실패해도 다른 영상은 계속
     if cfg["shorts"].get("curiosity_every_days") and not fake:
-        from . import curiosity, nation
-        try:
-            # 서울 밖 특집 재료: 기간(최근 3개월)이 바뀌면 한 번만 수집 (약 300회 호출). 주제 차례와 상관없이
-            # 미리 모아 두어 다음 날 점검에서 코드 누락(거래 없는 코드)을 확인할 수 있게 한다
-            end = curiosity.default_end()
-            nd = nation.ensure(cfg, end, curiosity._period(end)[0], log=log)
-            if nd:
-                summary["nation"] = {"end_ym": end, "trades": nd["trades"], "dongs": len(nd["dongs"]),
-                                     "codes_empty": nd["codes_empty"], "failed": len(nd.get("failed", []))}
-        except Exception as e:
-            summary["nation"] = {"error": f"{type(e).__name__}: {e}"[:300]}
-            log(f"  서울 밖 수집 실패: {e}")
+        from . import curiosity
+        do_extra(conn, cfg, summary)
         try:
             slug = curiosity.produce_due(conn, cfg, shorts.VIDEO_DIR, fill_gap=not posts)
             if slug:
@@ -297,7 +310,7 @@ def do_learn(conn, cfg, summary):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("command", choices=["collect", "generate", "build", "shorts", "all", "instagram", "learn"])
+    ap.add_argument("command", choices=["collect", "generate", "build", "shorts", "all", "instagram", "learn", "extra"])
     ap.add_argument("--demo", action="store_true", help="가상 데이터 + 가짜 작성기 (별도 DB 사용)")
     ap.add_argument("--fake-writer", action="store_true", help="Claude 대신 가짜 작성기")
     ap.add_argument("--tts", choices=["auto", "edge", "gtts", "silent"], help="TTS 공급자 덮어쓰기")
@@ -323,6 +336,8 @@ def main(argv=None):
 
     if args.command in ("collect", "all"):
         stage("collect", lambda: do_collect(conn, cfg, summary, demo=args.demo))
+    if args.command == "extra":
+        do_extra(conn, cfg, summary)
     if args.command in ("generate", "all"):
         stage("generate", lambda: do_generate(conn, cfg, summary, fake=args.demo or args.fake_writer))
     if args.command in ("learn", "all") and not args.demo:
@@ -330,7 +345,7 @@ def main(argv=None):
     if args.command in ("shorts", "all"):
         stage("shorts", lambda: do_shorts(conn, cfg, summary, fake=args.demo or args.fake_writer,
                                           tts_override=args.tts))
-    if args.command in ("build", "all"):
+    if args.command in ("build", "all", "extra"):
         stage("build", build)  # 업로드된 영상 ID를 글에 넣기 위해 숏폼 다음에 빌드
     if args.command == "instagram":  # 'all'에 포함하지 않음: Pages 배포 이후 별도 작업으로 실행
         stage("instagram", lambda: do_instagram(conn, cfg, summary))

@@ -18,6 +18,8 @@ carry_media_days = 3              # 빌드마다 최근 N일 영상을 배포된
 [collect]
 # 국토교통부 아파트 매매 실거래가 상세 자료
 endpoint = "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev"
+# 아파트 전월세 실거래가 (특집용, pipeline/rent.py)
+endpoint_rent = "https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent"
 months_back = 3           # 매일 최근 N개월을 다시 수집 (신고기한 30일이라 지난달 데이터가 계속 늘어남)
 backfill_months = 17      # 이 기간 중 DB에 없는 달은 자동 보충 — 전년 동월 비교(14개월) + 3D 지도 특집 '1년 새 변화'의 1년 전 석 달(17개월)
 regions = "seoul"         # pipeline/regions.py 의 지역 묶음 이름
