@@ -927,6 +927,13 @@ class Map3DTopicTest(unittest.TestCase):
         self.assertEqual(g["gus"]["강남구"]["ratio"], 50.0)          # 갱신 3억은 빼고 5억 ÷ 10억
         self.assertEqual((g["gus"]["강남구"]["jeonse_n"], g["gus"]["강남구"]["wolse_n"], g["renewals"]), (1, 1, 1))
 
+        # 한 단지에 몰린 계약(50건 이상·그 구의 20% 초과)은 뺀다
+        def deal(apt, monthly):
+            return {"sgg_cd": "11260", "umd": "나동", "apt_name": apt, "area": 59.0, "deal_ym": "202609", "deposit": 20000, "monthly": monthly, "renewal": False}
+        g = rent.aggregate([deal("임대단지", 50)] * 60 + [deal(f"B{i}", 50 * (i % 2)) for i in range(40)], [], ["202609"])
+        self.assertEqual((g["gus"]["중랑구"]["jeonse_n"], g["gus"]["중랑구"]["wolse_n"]), (20, 20))
+        self.assertEqual(g["excluded"], ["중랑구 나동 임대단지 60건"])
+
         with tempfile.TemporaryDirectory() as tmp:
             conn = self._conn(tmp)
             f_json = Path(tmp) / "rent_gu.json"
@@ -934,13 +941,19 @@ class Map3DTopicTest(unittest.TestCase):
                 self.assertIsNone(curiosity.facts_for(conn, "map3d_jeonse", "202610"))       # 자료가 없으면 만들지 않는다
                 gus = {name: {"jeonse_n": 100 + i, "wolse_n": 80 + 3 * i, "jeonse_ppp": 1500 + 60 * i, "ratio": 40.0 + i * 1.3,
                               "ratio_homes": 30} for i, (name, _) in enumerate(SEOUL.values())}
-                f_json.write_text(_json.dumps({"end_ym": "202610", "gus": gus}, ensure_ascii=False), encoding="utf-8")
+                f_json.write_text(_json.dumps({"end_ym": "202610", "excluded": [], "gus": gus}, ensure_ascii=False), encoding="utf-8")
                 for topic in sorted(curiosity.RENT_TOPICS):
                     f = curiosity.facts_for(conn, topic, "202610")
                     self.assertIsNotNone(f, topic)
                     f["topic"] = topic
                     self.assertEqual(curiosity.check(f, curiosity.script(f, "https://x/"), cfg["quality"]["banned_phrases"]), [])
-                    self.assertIn("갱신으로 신고된 계약 제외", f["desc"])
+                    self.assertIn("갱신으로 신고된 계약", f["desc"])
+                # 1위와 2위가 화면에서 같은 값이면 근소한 차이라고 밝힌다
+                names = list(gus)
+                gus[names[-2]]["ratio"] = gus[names[-1]]["ratio"] - 0.01
+                f_json.write_text(_json.dumps({"end_ym": "202610", "excluded": [], "gus": gus}, ensure_ascii=False), encoding="utf-8")
+                last = curiosity.facts_for(conn, "map3d_jeonse_ratio", "202610")["items"][-1]
+                self.assertTrue(last["say"].startswith("근소한 차이로 1위는"), last["say"])
                 self.assertIsNone(curiosity.facts_for(conn, "map3d_jeonse", "202611"))       # 다른 기간 자료는 쓰지 않는다
                 # 구 하나라도 수집에 실패하면 저장하지 않는다
                 f_json.unlink()

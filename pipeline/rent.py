@@ -14,7 +14,7 @@ import os
 import statistics
 import time
 import xml.etree.ElementTree as ET
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 
 import requests
@@ -25,6 +25,8 @@ from .config import DATA_DIR
 from .regions import SEOUL
 
 FILE = DATA_DIR / "rent_gu.json"
+BIG_MIN = 50
+BIG_SHARE = 0.2         # 한 단지가 그 구 새 계약의 이 비율을 넘으면 임대 단지 일괄 입주 등으로 보고 뺀다 (12-25 중랑구 월세 비중 86.5%)
 
 
 def parse_items(xml_text: str, sgg_cd: str) -> tuple[list[dict], int]:
@@ -61,12 +63,16 @@ def aggregate(rows: list[dict], sales: list, yms: list[str]) -> dict:
     sold = defaultdict(list)
     for r in sales:
         sold[_home(r[0], r[1], r[2], r[3])].append(r[4])
-    ppp, wolse, homes, renewals = defaultdict(list), defaultdict(int), defaultdict(list), 0
+    rows = [r for r in rows if r["deal_ym"] in yms]
+    renewals = sum(r["renewal"] for r in rows)
+    rows = [r for r in rows if not r["renewal"]]
+    per_gu = Counter(r["sgg_cd"] for r in rows)
+    per_apt = Counter((r["sgg_cd"], r["umd"], r["apt_name"]) for r in rows)
+    per_apt_wolse = Counter((r["sgg_cd"], r["umd"], r["apt_name"]) for r in rows if r["monthly"])
+    big = {k for k, n in per_apt.items() if n >= BIG_MIN and n > per_gu[k[0]] * BIG_SHARE}
+    ppp, wolse, homes = defaultdict(list), defaultdict(int), defaultdict(list)
     for r in rows:
-        if r["deal_ym"] not in yms:
-            continue
-        if r["renewal"]:
-            renewals += 1
+        if (r["sgg_cd"], r["umd"], r["apt_name"]) in big:
             continue
         if r["monthly"]:
             wolse[r["sgg_cd"]] += 1
@@ -82,14 +88,20 @@ def aggregate(rows: list[dict], sales: list, yms: list[str]) -> dict:
         if ppp[code]:
             gus[name] = {"jeonse_n": len(ppp[code]), "wolse_n": wolse[code], "jeonse_ppp": round(statistics.median(ppp[code]), 1),
                          "ratio": round(statistics.median(ratio[code]), 2) if ratio[code] else None, "ratio_homes": len(ratio[code])}
-    return {"gus": gus, "contracts": sum(len(v) for v in ppp.values()) + sum(wolse.values()), "renewals": renewals}
+    # 점검용: 구마다 계약이 가장 많은 단지 (뺀 단지는 excluded)
+    top = {}
+    for (code, umd, apt), n in per_apt.most_common():
+        top.setdefault(SEOUL[code][0], []).append([f"{umd} {apt}", n, per_apt_wolse[(code, umd, apt)], round(n / per_gu[code] * 100, 1)])
+    return {"gus": gus, "top_complexes": {g: v[:3] for g, v in top.items()},
+            "excluded": [f"{SEOUL[c][0]} {u} {a} {per_apt[(c, u, a)]}건" for c, u, a in sorted(big)],
+            "contracts": sum(len(v) for v in ppp.values()) + sum(wolse.values()), "renewals": renewals}
 
 
 def load(end_ym: str) -> dict | None:
     if not FILE.exists():
         return None
     data = json.loads(FILE.read_text(encoding="utf-8"))
-    return data if data.get("end_ym") == end_ym else None
+    return data if data.get("end_ym") == end_ym and "excluded" in data else None      # excluded 가 없는 옛 파일은 다시 모은다
 
 
 def ensure(conn, cfg: dict, end_ym: str, yms: list[str], log=print) -> dict | None:
