@@ -1,7 +1,86 @@
 {
-  "command": "extra",
+  "command": "all",
   "demo": false,
   "errors": [],
+  "collected_new": 12298,
+  "collect_errors": [
+    "양천구 202611: 네트워크 오류: ReadTimeout",
+    "강서구 202509: 네트워크 오류: ReadTimeout",
+    "동작구 202508: 네트워크 오류: ReadTimeout"
+  ],
+  "published": [
+    "seoul-dobong-2026-11",
+    "seoul-seodaemun-2026-11",
+    "seoul-yangcheon-2026-11",
+    "seoul-yeongdeungpo-2026-11",
+    "seoul-jungnang-2026-11",
+    "seoul-seocho-2026-11",
+    "seoul-gwanak-2026-11",
+    "seoul-mapo-2026-11"
+  ],
+  "rejected": [],
+  "usage": {
+    "input_tokens": 2,
+    "output_tokens": 1788,
+    "cache_read_input_tokens": 0,
+    "calls": 1
+  },
+  "learn": {
+    "collected": {
+      "youtube": 76,
+      "tiktok": 843
+    },
+    "scored": 74,
+    "weights": {
+      "theme": {
+        "midnight": 1.01,
+        "ember": 0.92,
+        "paper": 1.35,
+        "forest": 0.65
+      },
+      "hook": {
+        "question": 0.88,
+        "number": 1.06,
+        "contrast": 0.91
+      },
+      "photo": {
+        "on": 0.94,
+        "off": 1.0,
+        "clip": 1.0
+      },
+      "outro": {
+        "comment": 1.04,
+        "loop": 1.01
+      }
+    },
+    "samples": {
+      "theme": {
+        "ember": 12,
+        "forest": 10,
+        "midnight": 17,
+        "paper": 6
+      },
+      "hook": {
+        "contrast": 17,
+        "question": 16,
+        "number": 12
+      },
+      "photo": {
+        "clip": 29,
+        "on": 12
+      },
+      "outro": {
+        "loop": 9,
+        "comment": 8
+      }
+    },
+    "lessons": [
+      "제목에 '거래량·중위가·최고가'처럼 지표 이름을 늘어놓는 '○○구 ○월 실거래 정리' 형식은 쓰지 마세요. 시청자가 궁금해할 질문 한 문장으로 제목을 쓰세요. 예: '이 돈으로 어디까지 살 수 있나', '어디가 가장 비싼가'.",
+      "구 하나를 요약하기보다 서울 전체에서 순위를 매기거나 가장 비싼 곳과 가장 싼 곳을 맞대는 비교 구도를 제목에 넣으세요. 이때 집계 기간을 괄호로 적어 실거래 데이터에 근거했다는 점을 함께 보여 주세요.",
+      "구 하나만 다룰 때는 그 구의 수치만 보여 주지 마세요. '서울 보통은 ~' 같은 기준점을 제목이나 첫 문장에 함께 넣어 시청자가 바로 비교할 수 있게 하세요.",
+      "도입부 첫 문장은 제목의 질문을 그대로 다시 던지세요. 그다음 바로 '같은 예산이면 몇 평인지'처럼 시청자 입장에서 체감되는 단위로 답을 예고하세요. 거래 건수나 기간 같은 분석 범위 설명은 그 뒤에 두세요."
+    ]
+  },
   "nation": {
     "end_ym": "202610",
     "trades": 64388,
@@ -15,5 +94,16 @@
     "renewals": 25361,
     "gus": 25
   },
-  "site_posts": 312
+  "shorts": {
+    "made": [
+      "seoul-dongdaemun-2026-11",
+      "seoul-q-map3d-space-202610"
+    ],
+    "failed": [],
+    "uploaded": [
+      "SiH8qDLb-DQ",
+      "5waRMiN1H0o"
+    ]
+  },
+  "site_posts": 318
 }
