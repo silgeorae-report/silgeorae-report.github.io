@@ -72,7 +72,7 @@
 | `pipeline/plan.py` | 같은 축척 평면 그림('10억으로 몇 평' 편, `PlanScene`): 면적만 자료, 방 배치는 예시로 표시 |
 | `pipeline/curiosity.py` | 관점(호기심) 특집 숏폼 — 매일 1편, 구별 편과 번갈아(10억으로 몇 평·같은 집 가격 차이·1층 가격·1억으로 살 수 있는 아파트·예산별 국민평형 지도·가장 비싼/싼 동네 TOP 5·국민평형 구별 가격·최고가 거래 TOP 5). 예산 지도는 `MapScene`(구 경계 지도를 구간마다 칠함). Claude 없이 DB 계산값만 고정 틀에 넣음, `[shorts] curiosity_every_days`(2일) 간격으로 한 편씩, 주제는 안 만든 것 → 가장 오래전에 만든 것 순(`topic_order`, 달이 바뀌어도 반복 없음). 기획·후보는 `docs/CONTENT_PLAN.md`. 일괄 매각(같은 단지·같은 날 직거래 5건 이상) 제외 3D 지도 특집(`map3d_*`, `Map3DScene`)·수도권 비교(`capital_*`) 포함. |
 | `pipeline/nation.py` | 서울 밖 99개 시군구(경기·인천·광역시·세종) 특집용 수집 → `data/nation_dong.json` 동별 평당 중위가. 기간이 바뀌는 달에 한 번(약 300회 호출) 시·구 단위 평당가·국민평형 값(`areas`)도 저장. |
-| `pipeline/rent.py` | 서울 아파트 전월세를 특집용으로 기간마다 한 번 수집해 구별 집계(전세 평당가·전세가율·월세 비중)만 `data/rent_gu.json`에 저장. 갱신 계약 제외, 요청 하나라도 실패하면 저장 안 함. 특집 `map3d_jeonse`·`map3d_jeonse_ratio`·`map3d_wolse`가 사용 |
+| `pipeline/rent.py` | 서울 아파트 전월세를 특집용으로 기간마다 한 번 수집해 구별 집계(전세 평당가·전세가율·월세 비중)만 `data/rent_gu.json`에 저장. 갱신 계약과 임대 전용 건물 제외, 요청 하나라도 실패하면 저장 안 함. 특집 `map3d_jeonse`·`map3d_jeonse_ratio`·`map3d_wolse`가 사용 |
 | `pipeline/timelapse3d.py` | 서울 25개 구 3D 타임랩스(구별 평당 중위가 12개월). 실제 구 경계(`data/seoul_gu_osm.json`, OpenStreetMap ODbL)를 높이만큼 세우고, 격자 칸 단위로 앞뒤를 정해 직접 등각 투영. `python -m pipeline.timelapse3d --out out/seoul_3d.mp4`. 매달 한 번 `produce_monthly`가 숏츠로 만들어 게시 흐름에 넣음 (`[shorts] timelapse_monthly`) `Relief`: 구별 값 하나를 같은 3D 지도로 세움(특집용), 가려진 강조 이름표는 지시선. |
 | `pipeline/tower.py` | 3D 아파트 한 동 그리기(층 구간 띠 색·창문). 호기심 특집 `floor_tower`(`curiosity.TowerScene`)가 사용 |
 | `pipeline/assets.py` | 공개 사진 수급과 라이선스·출처 기록 |
@@ -102,7 +102,7 @@
 | 저장소 변수 | `SITE_BASE_URL=https://silgeorae-report.github.io` | `PIPELINE_ENABLED=false` 로 두면 전체 중단 |
 
 ## 6. 운영 방법
-- 수동 실행: GitHub → Actions → daily-pipeline → Run workflow (또는 `gh workflow run daily-pipeline --repo silgeorae-report/silgeorae-report.github.io`). `-f mode=build` 를 주면 사이트만 다시 빌드·배포(콘텐츠 생성·업로드·릴스 없음)
+- 수동 실행: GitHub → Actions → daily-pipeline → Run workflow (또는 `gh workflow run daily-pipeline --repo silgeorae-report/silgeorae-report.github.io`). `-f mode=extra` = 특집 재료(서울 밖·전월세) 수집과 사이트 빌드만(발행 없음). `-f mode=build` 를 주면 사이트만 다시 빌드·배포(콘텐츠 생성·업로드·릴스 없음)
 - 검색엔진 인증: Google 서치 콘솔(URL 접두어 속성, HTML 파일 인증), 네이버 서치어드바이저(HTML 파일 인증 — 크롬 확장으로는 접근 불가, 사용자가 직접 조작). 서치 콘솔 속성이 있는 Google 계정은 실거래가 쪽 크롬에 로그인돼 있음(어느 크롬인지는 private/COLLAB.md).
 - 크롬이 여러 개 연결될 수 있음: 크롬 작업 전 브라우저를 고르고 계정을 확인. 같은 운영자의 다른 채널들과 공동 업로드 감시·협업 보드를 운영(11-27~). 주소·브라우저 id·다른 채널 정보는 공개 저장소에 두지 않고 private/COLLAB.md(저장소 제외)에 둔다
 - 긴급 중단: 저장소 변수 `PIPELINE_ENABLED=false` 또는 `config.toml`의 `[safety] enabled=false`
