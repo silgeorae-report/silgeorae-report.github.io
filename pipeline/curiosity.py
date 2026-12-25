@@ -23,7 +23,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from . import assets, fx, plan
+from . import assets, fx, plan, tower
 from .analyze import PYEONG, prev_ym, won
 from .motion import FPS, THEMES, _chunks, _gradient, _put, _sprite, ease, load_clip, load_photo, render_scene
 from .regions import METRO, SEOUL
@@ -38,7 +38,7 @@ BAND = (80.0, 86.0)           # 국민평형: 전용 84㎡ 안팎 (㎡)
 # 만들 순서. 같은 끝 달 안에서 한 바퀴 돌면 다음 끝 달(다음 달)에 다시 처음부터.
 # 12-13 운영자 의견('실거래가를 그대로 주기보다 흥미를 끄는 관점을') → 내 돈·내 집에 대입되는 관점 3개를 앞에 추가
 TOPICS = ["money_area", "same_home_gap", "first_floor", "price_quiz", "budget_1", "budget_map", "outside_seoul_dong", "priciest_dong", "most_traded", "metro_dong", "pyeong84",
-          "old_vs_new", "budget_5", "budget_3", "map3d_space", "capital_space", "map3d_volume", "capital_84", "map3d_rise", "top_deals", "cheapest_dong"]
+          "old_vs_new", "budget_5", "budget_3", "map3d_space", "floor_tower", "capital_space", "map3d_volume", "capital_84", "map3d_rise", "top_deals", "cheapest_dong"]
 # map3d_*: 3D 지도 특집 (12-25 운영자 요청 — 월 1회 타임랩스로만 쓰던 3D 지도를 다른 관점에도). 지도형이 조회·시청 지속 모두 가장 좋았음     # 12-20: 내 예산에 대입되는 편을 순위 편보다 먼저
 # 구별 관점 편: '10억으로 ○○구에서 몇 평?' — 서울 전체 주제와 번갈아 나가 주제가 바닥나지 않게 한다
 _GU_FIRST = ["11680", "11320", "11710", "11350", "11200", "11500", "11440", "11380", "11740", "11530"]   # 10억 크기가 뚜렷이 갈리고 거래가 많은 구부터
@@ -53,6 +53,11 @@ QUIZ_PAUSE = 3.0              # 가격 퀴즈 문제 장면 끝의 카운트다�
 NATION_TOPICS = {"outside_seoul_dong", "metro_dong", "capital_space", "capital_84"}
 CAPITAL_MIN = 60              # 수도권 비교: 3개월 거래가 이만큼 넘는 시·구만 (국민평형은 CAPITAL_MIN_84)
 CAPITAL_MIN_84 = 20   # data/nation_dong.json (pipeline/nation.py) 이 필요한 주제
+# floor_tower: 3D 건물 첫 편 (12-25 운영자 요청 — 3D를 지도 말고 건물에도). 아파트 한 동을 세우고 층 구간마다 가격 차이를 칠한다
+FLOOR_BANDS = [(1, 1, "1층", 1), (2, 4, "2~4층", 3), (5, 9, "5~9층", 5), (10, 19, "10~19층", 10), (20, 99, "20층 이상", 8)]  # (부터, 까지, 이름, 그릴 층 수)
+TOWER_MIN = 4                 # 층별 가격: 같은 단지·같은 면적 중개거래가 이만큼 넘는 묶음만
+TOWER_BAND_MIN = 30           # 층 구간마다 거래가 이만큼은 있어야 한다
+TOWER_NOTE = "건물 그림은 예시 · 같은 단지·같은 평수 보통 가격과의 차이"
 PLAN_NOTE = "영상 속 평면 그림은 면적만 같은 축척으로 맞춘 것이고, 방 배치는 예시입니다."
 NUM = re.compile(r"\d+(?:[.,]\d+)*")
 
@@ -313,6 +318,52 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
                   f"(거래 {MIN_GU_TRADES}건 이상인 구). 높이는 {meta['how']}입니다. "
                   f"1위 {top} {text[top]}, {meta['low_word']} {low} {text[low]}. "
                   f"{MAP_ATTRIBUTION}."))
+
+    if topic == "floor_tower":
+        rel, used = defaultdict(list), 0
+        for v in _homes(rows).values():
+            mid = statistics.median(r[4] for r in v)
+            v = [r for r in v if abs(r[4] / mid - 1) <= GAP_BAND]
+            if len(v) < TOWER_MIN:
+                continue
+            mid = statistics.median(r[4] for r in v)
+            used += len(v)
+            for r in v:
+                for lo, hi, name, _ in FLOOR_BANDS:
+                    if lo <= r[5] <= hi:
+                        rel[name].append(r[4] / mid - 1)
+        if any(len(rel[name]) < TOWER_BAND_MIN for _, _, name, _ in FLOOR_BANDS):
+            return None
+        pct = [round(statistics.median(rel[name]) * 100, 1) + 0.0 for _, _, name, _ in FLOOR_BANDS]
+
+        def word(v):
+            return "보통 가격과 거의 같았습니다" if abs(v) < 0.05 else f"{abs(v):.1f}% {'낮았습니다' if v < 0 else '높았습니다'}"
+
+        def money(v):
+            return "차이 거의 없음" if abs(v) < 0.05 else f"10억 집이면 약 {won(abs(v) * MONEY / 100)} {'낮음' if v < 0 else '높음'}"
+
+        items = []
+        for k, ((_, _, name, _), v) in enumerate(zip(FLOOR_BANDS, pct)):
+            say = (f"먼저 {name}. 같은 단지 같은 평수의 보통 가격보다 {word(v)}." if k == 0 else
+                   f"가장 위, {name}은 {word(v)}." if k == len(pct) - 1 else f"{name}은 {word(v)}.")
+            items.append({"rank": "", "label": name, "value": "0.0%" if abs(v) < 0.05 else f"{v:+.1f}%", "sub": money(v), "say": say})
+        names = [b[2] for b in FLOOR_BANDS]
+        low, high = names[pct.index(min(pct))], names[pct.index(max(pct))]
+        flat = max(abs(v) for v in pct[2:]) < 1.0          # 5층부터는 차이가 1%도 안 나는지
+        outro = ((f"{low}만 뚜렷하게 쌌고, 5층부터는 층에 따른 차이가 1%도 안 됐습니다." if flat else
+                  f"가장 싼 층은 {low}, 가장 비싼 층은 {high}이었습니다.") + " 몇 층에 살고 싶으세요? 댓글로 알려 주세요.")
+        return dict(
+            period=period, tower={"floors": [b[3] for b in FLOOR_BANDS], "pct": pct},
+            question="아파트는 몇 층이 가장 비쌀까?", short="층별 가격 3D 타워",
+            intro="아파트는 몇 층이 가장 비쌀까요? 같은 단지, 같은 평수에서 층만 다른 거래를 비교해 건물에 칠해 봤습니다.",
+            teaser={"rank": "", "label": "층에 따라 최대", "value": f"{max(pct) - min(pct):.1f}%p 차이", "sub": ""},
+            items=items, outro=outro,
+            title="아파트 몇 층이 가장 비쌀까? 같은 단지·같은 평수로 본 층별 가격",
+            tags=["로열층", "아파트1층", "서울아파트", "실거래가", "부동산"],
+            desc=(f"{period} 서울 아파트 중개거래 가운데 같은 단지·같은 전용면적에서 {TOWER_MIN}건 이상 거래된 묶음만 골라, "
+                  "거래 가격이 그 묶음의 중간값(보통 가격)보다 얼마나 높거나 낮은지를 층 구간별 중간값으로 나타냈습니다. "
+                  + ", ".join(f"{it['label']} {it['value']}" for it in items)
+                  + ". 계약 시기와 향·내부 상태 차이는 보정하지 않았습니다. 영상 속 건물은 예시 그림입니다."))
 
     if topic == "same_home_gap":
         pick = _gaps(rows)[:5]
@@ -731,7 +782,7 @@ def script(f: dict, site_url: str) -> dict:
 def check(f: dict, sc: dict, banned=()) -> list[str]:
     """대본·제목·설명의 숫자가 모두 화면 값(items) 또는 기간·고정 문구에서 온 것인지."""
     allowed = {"5", "3.3", "1", "2", "3", "4", "84", "80", "86", "6", "9", "10", "19", "20", "29", "30",
-               str(MIN_DONG_TRADES), str(MIN_GU_TRADES), str(CAPITAL_MIN), str(CAPITAL_MIN_84)}
+               str(MIN_DONG_TRADES), str(MIN_GU_TRADES), str(TOWER_MIN), str(CAPITAL_MIN), str(CAPITAL_MIN_84)}
     for it in f["items"]:
         for k in ("rank", "label", "value", "sub"):
             allowed |= set(NUM.findall(it[k]))
@@ -1416,9 +1467,92 @@ class Map3DScene(CardScene):
         return self._finish(fr, t, progress)
 
 
+class TowerScene(CardScene):
+    """3D 건물 특집: 아파트 한 동을 세우고 아래층부터 층 구간마다 가격 차이 색을 칠해 올라간다 (pipeline/tower.py).
+    훅은 다 칠한 건물을 숫자 없이 보여 주고, 마무리에는 건물을 한 바퀴 돌린다."""
+    TOWER_Y = 560
+    LOW, MID, HIGH = (56, 132, 255), (164, 170, 180), (255, 140, 30)
+
+    def __init__(self, f: dict, stage: int, narration: str, seconds: float, theme: str, site_title: str):
+        super().__init__(f, stage, narration, seconds, theme, site_title)
+        self.floors, self.pct = f["tower"]["floors"], f["tower"]["pct"]
+        self.colors = [self._color(v) for v in self.pct]
+        self.note = _sprite(TOWER_NOTE, font(26, False), self.th["muted"])
+        self.tags = [self._tag(it, c) for it, c in zip(f["items"], self.colors)]
+
+    def _color(self, v: float):
+        k = min(1.0, (abs(v) / 5.5) ** 0.5)          # 작은 차이도 색이 구분되게
+        end = self.LOW if v < 0 else self.HIGH
+        return tuple(round(m + (e - m) * k) for m, e in zip(self.MID, end))
+
+    def _tag(self, it: dict, color) -> Image.Image:
+        """건물 옆 이름표: 층 구간과 값."""
+        pr = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+        w = int(max(pr.textlength(it["label"], font=font(32, False)), pr.textlength(it["value"], font=font(46)))) + 44
+        img = Image.new("RGBA", (w, 104), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle((0, 0, w - 1, 103), radius=18, fill=self.th["top"] + (225,), outline=color + (255,), width=3)
+        d.text((22, 8), it["label"], font=font(32, False), fill=self.th["muted"])
+        d.text((22, 44), it["value"], font=font(46), fill=color + (255,))
+        return img
+
+    def _angle(self, t: float) -> float:
+        n = len(self.cards)
+        if self.stage >= n:                  # 마무리: 한 바퀴
+            return -40 + 7 * n + 360 * ease(t / max(self.seconds - 0.3, 1.0))
+        return -40 + 7 * max(self.stage, 0) + 7 * ease(t / max(self.seconds, 1.0))      # 단계마다 조금씩 돌아 들어간다
+
+    def _tower(self, t: float):
+        n = len(self.cards)
+        angle = math.radians(self._angle(t))
+        if self.hook or self.stage >= n:
+            return tower.draw(self.floors, self.colors, angle), n
+        at = REVEAL_LAST if self.stage == n - 1 else 0.25
+        k = ease((t - at) / 0.9)
+        cols = [c if i <= self.stage else None for i, c in enumerate(self.colors)]
+        if k <= 0:
+            cols[self.stage] = None
+        return tower.draw(self.floors, cols, angle, self.stage, k), self.stage + (1 if k > 0.6 else 0)
+
+    def frame(self, t: float, progress: float) -> Image.Image:
+        if self.hook:
+            fr = CardScene.frame(self, t, progress).convert("RGBA")
+            (m, _), _ = self._tower(t)
+            y = 560 + self.q_big.height + 130 + (self.teaser.height + 30 if self.teaser is not None else 0)
+            k = max(0.35, min(0.6, (1560 - y) / m.height))          # 미리보기 카드 아래 남는 자리에 맞춘다
+            m = m.resize((int(m.width * k), int(m.height * k)), Image.LANCZOS)
+            fr.alpha_composite(m, ((W - m.width) // 2 + int(86 * k), y))
+            return fr.convert("RGB")
+        fr = self._base(t).convert("RGBA")
+        fr.paste(self.q_small, (0, 330), self.q_small)
+        n = len(self.cards)
+        (img, anchors), shown = self._tower(t)
+        fr.alpha_composite(img, (0, self.TOWER_Y))
+        d = ImageDraw.Draw(fr)
+        y_prev = None
+        for i in range(shown):               # 이름표: 아래층부터, 서로 겹치지 않게 위로 민다
+            ax, ay = anchors[i][0], anchors[i][1] + self.TOWER_Y
+            tag = self.tags[i]
+            y = ay - tag.height / 2 if y_prev is None else min(ay - tag.height / 2, y_prev - tag.height - 10)
+            y_prev = y
+            x = min(max(ax + 70, 760), W - tag.width - 30)
+            d.line([(ax + 4, ay), (x, y + tag.height / 2)], fill=self.colors[i] + (255,), width=4)
+            d.ellipse((ax - 4, ay - 8, ax + 12, ay + 8), fill=self.colors[i] + (255,))
+            fr.alpha_composite(tag if i == self.stage or self.stage >= n - 1 else fx.faded(tag, 0.72), (int(x), int(y)))
+        if self.stage < n:
+            fx.pop(fr, self.cards[self.stage], 420, t, REVEAL_LAST if self.stage == n - 1 else 0.1, 0.45, 0.82)
+        else:
+            _put(fr, self.cta, 470, t, 0.2)
+        fr.alpha_composite(self.note, (0, 1548))
+        fr = fr.convert("RGB")
+        if self.stage == n - 1:
+            fr = fx.punch(fr, t, REVEAL_LAST, 420)
+        return self._finish(fr, t, progress)
+
+
 def _drop(f: dict) -> int:
     """지도·퀴즈는 아래쪽까지 글자가 있어 야경을 낮게 깐다."""
-    return 230 if f.get("map") or f.get("map3d") or f.get("quiz") or any(it.get("plan") for it in f["items"]) else 0
+    return 230 if f.get("map") or f.get("map3d") or f.get("tower") or f.get("quiz") or any(it.get("plan") for it in f["items"]) else 0
 
 
 def _locator(gu: str, th) -> tuple[Image.Image, Image.Image]:
@@ -1449,7 +1583,7 @@ def _backdrop(conn, f: dict, slug: str, theme: str, work: Path, total: float):
     th = THEMES[theme]
     seed = int(hashlib.sha256(slug.encode()).hexdigest()[:8], 16)
     try:
-        if not (f.get("map") or f.get("map3d") or f.get("quiz")):
+        if not (f.get("map") or f.get("map3d") or f.get("tower") or f.get("quiz")):
             if f["topic"].startswith("gu_"):
                 path, short, full = assets.region_photo(conn, None, SEOUL[f["topic"][3:]][0], work)
                 im = load_photo(path, th)
@@ -1474,7 +1608,7 @@ def scene_for(f: dict, stage: int, *a):
     items = f["items"]
     planned = (all(it.get("plan") for it in items) if stage < 0       # 구별 편의 훅은 위치 지도를 쓴다
                else stage < len(items) and bool(items[stage].get("plan")))
-    cls = Map3DScene if f.get("map3d") else MapScene if f.get("map") else QuizScene if f.get("quiz") else PlanScene if planned else CardScene
+    cls = TowerScene if f.get("tower") else Map3DScene if f.get("map3d") else MapScene if f.get("map") else QuizScene if f.get("quiz") else PlanScene if planned else CardScene
     return cls(f, stage, *a)
 
 
@@ -1539,7 +1673,7 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
                created_at, updated_at, variant) VALUES (?, ?, ?, ?, ?, 'rendered', ?, ?, ?)""",
         (slug, sc["title"], sc["description"] + (f"\n\n{credit}" if credit else ""), json.dumps(sc["tags"], ensure_ascii=False), round(total, 1), ts, ts,
          json.dumps({"format": "curiosity", "topic": topic, "fx": "v2", "backdrop": kind,
-                     "plan": any(it.get("plan") for it in f["items"]), "map3d": bool(f.get("map3d"))}, ensure_ascii=False)))
+                     "plan": any(it.get("plan") for it in f["items"]), "map3d": bool(f.get("map3d")), "tower": bool(f.get("tower"))}, ensure_ascii=False)))
     conn.commit()
     return slug
 

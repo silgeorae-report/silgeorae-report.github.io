@@ -877,6 +877,31 @@ class Map3DTopicTest(unittest.TestCase):
             self.assertIsNone(curiosity.facts_for(conn, "map3d_rise", "202610"))
             conn.close()
 
+    def test_floor_tower(self):
+        from pipeline import curiosity, tower
+        from unittest import mock
+        cfg = load_config()
+        # 같은 단지·같은 면적 12묶음: 1층은 10% 싸고 20층 이상은 2% 비싸다
+        rows = [("11680", "역삼동", f"단지{k}", 84.0, int(100000 * (0.9 if fl == 1 else 1.02 if fl >= 20 else 1.0)), fl,
+                 2010, f"2026-09-{1 + i % 28:02d}", "중개거래")
+                for k in range(12) for i, fl in enumerate([1] * 8 + [3] * 8 + [7] * 10 + [12] * 8 + [25] * 8)]
+        with mock.patch.object(curiosity, "_rows", return_value=rows):
+            f = curiosity.facts_for(None, "floor_tower", "202610")
+        self.assertEqual(f["tower"]["pct"], [-10.0, 0.0, 0.0, 0.0, 2.0])
+        self.assertEqual([it["value"] for it in f["items"]], ["-10.0%", "0.0%", "0.0%", "0.0%", "+2.0%"])
+        self.assertIn("1억원 낮음", f["items"][0]["sub"])
+        f["topic"] = "floor_tower"
+        self.assertEqual(curiosity.check(f, curiosity.script(f, "https://x/"), cfg["quality"]["banned_phrases"]), [])
+        img, anchors = tower.draw(f["tower"]["floors"], [(10, 20, 200), None, None, None, None], -0.5, 0, 0.5)
+        self.assertEqual(len(anchors), 5)
+        self.assertTrue(all(a[1] > b[1] for a, b in zip(anchors, anchors[1:])))      # 아래층 이름표가 아래에
+        for stage in (-1, 2, 5):
+            scene = curiosity.scene_for(f, stage, "가", 3.0, "midnight", "t")
+            self.assertIsInstance(scene, curiosity.TowerScene)
+            self.assertEqual(scene.frame(2.5, 0.5).size, (1080, 1920))
+        with mock.patch.object(curiosity, "_rows", return_value=[r for r in rows if r[5] < 20]):
+            self.assertIsNone(curiosity.facts_for(None, "floor_tower", "202610"))      # 층 구간 하나라도 거래가 모자라면 만들지 않는다
+
     def test_capital_topics(self):
         from pipeline import curiosity, nation
         cfg = load_config()
