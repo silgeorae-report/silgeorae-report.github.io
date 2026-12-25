@@ -38,7 +38,8 @@ BAND = (80.0, 86.0)           # 국민평형: 전용 84㎡ 안팎 (㎡)
 # 만들 순서. 같은 끝 달 안에서 한 바퀴 돌면 다음 끝 달(다음 달)에 다시 처음부터.
 # 12-13 운영자 의견('실거래가를 그대로 주기보다 흥미를 끄는 관점을') → 내 돈·내 집에 대입되는 관점 3개를 앞에 추가
 TOPICS = ["money_area", "same_home_gap", "first_floor", "price_quiz", "budget_1", "budget_map", "outside_seoul_dong", "priciest_dong", "most_traded", "metro_dong", "pyeong84",
-          "old_vs_new", "budget_5", "budget_3", "top_deals", "cheapest_dong"]     # 12-20: 내 예산에 대입되는 편을 순위 편보다 먼저
+          "old_vs_new", "budget_5", "budget_3", "map3d_space", "capital_space", "map3d_volume", "capital_84", "map3d_rise", "top_deals", "cheapest_dong"]
+# map3d_*: 3D 지도 특집 (12-25 운영자 요청 — 월 1회 타임랩스로만 쓰던 3D 지도를 다른 관점에도). 지도형이 조회·시청 지속 모두 가장 좋았음     # 12-20: 내 예산에 대입되는 편을 순위 편보다 먼저
 # 구별 관점 편: '10억으로 ○○구에서 몇 평?' — 서울 전체 주제와 번갈아 나가 주제가 바닥나지 않게 한다
 _GU_FIRST = ["11680", "11320", "11710", "11350", "11200", "11500", "11440", "11380", "11740", "11530"]   # 10억 크기가 뚜렷이 갈리고 거래가 많은 구부터
 GU_TOPICS = [f"gu_{code}" for code in _GU_FIRST + [c for c in SEOUL if c not in _GU_FIRST]]
@@ -49,7 +50,9 @@ BUDGET_TIERS = (7, 10, 15, 20)  # 예산 지도(budget_map) 구간, 억 원. 국
 QUIZ_MIN_TRADES = 10          # 가격 퀴즈 후보: 3개월 거래가 이만큼 넘는 단지
 REVEAL_LAST = 0.55            # 마지막(1위) 카드 공개까지 뜸 들이는 시간(초)
 QUIZ_PAUSE = 3.0              # 가격 퀴즈 문제 장면 끝의 카운트다운(초, 내레이션 없음)
-NATION_TOPICS = {"outside_seoul_dong", "metro_dong"}   # data/nation_dong.json (pipeline/nation.py) 이 필요한 주제
+NATION_TOPICS = {"outside_seoul_dong", "metro_dong", "capital_space", "capital_84"}
+CAPITAL_MIN = 60              # 수도권 비교: 3개월 거래가 이만큼 넘는 시·구만 (국민평형은 CAPITAL_MIN_84)
+CAPITAL_MIN_84 = 20   # data/nation_dong.json (pipeline/nation.py) 이 필요한 주제
 PLAN_NOTE = "영상 속 평면 그림은 면적만 같은 축척으로 맞춘 것이고, 방 배치는 예시입니다."
 NUM = re.compile(r"\d+(?:[.,]\d+)*")
 
@@ -160,6 +163,156 @@ def facts_for(conn, topic: str, end_ym: str) -> dict | None:
             desc=(f"{period} 서울 아파트 매매 실거래의 구별 전용면적 평당 중간값으로 10억을 나눠 본 크기입니다. "
                   f"{pick[0][1]} 전용 {pick[0][0]:.1f}평, {pick[-1][1]} 전용 {pick[-1][0]:.1f}평으로 {ratio} 차이입니다. "
                   "공급면적이 아닌 전용면적 기준이고, 단지마다 가격은 다릅니다. " + PLAN_NOTE))
+
+    if topic in ("capital_space", "capital_84"):
+        # 수도권 비교 (12-25 운영자 요청: 서울만이 아니라 수도권으로, 같은 돈의 넓이·같은 넓이의 값)
+        from . import nation
+        data = nation.load(end_ym)
+        if not data:
+            return None
+        cap = [a for a in data["areas"] if a["sido"] in ("경기", "인천")]
+
+        def nm(a):
+            return a["name"] if a["sido"] == "경기" else f"인천 {a['name']}"
+        if topic == "capital_space":
+            cap = sorted((a for a in cap if a["n"] >= CAPITAL_MIN), key=lambda a: -a["ppp"])
+            if len(cap) < 15:
+                return None
+            seoul = _pyeong_for(rows)
+            n = round((len(cap) - 1) * 0.6)     # 아주 싼 곳은 10억이 100평을 넘어 실제 아파트 크기와 동떨어진다 → 비싼 쪽 60% 안에서
+            pick = [cap[round(n * k / 3)] for k in range(4)]             # 비싼 곳 → 싼 곳, 고르게 4곳
+            sizes = [("서울 보통", seoul)] + [(nm(a), MONEY / a["ppp"]) for a in pick]
+            big = max(v for _, v in sizes)
+            ratio = f"{sizes[-1][1] / seoul:.1f}배"
+            items = []
+            for i, (g, a) in enumerate(sizes):
+                items.append({"rank": "", "label": g, "value": f"전용 {a:.1f}평", "sub": "", "bar": a / big,
+                              "plan": {"pyeong": a, "ref": seoul if i else None, "ref_name": "서울 보통", "max": big,
+                                       "prev": sizes[i - 1][1] if i else None},
+                              "say": (f"서울에서는 보통 전용 {a:.1f}평." if i == 0 else f"{g} {a:.1f}평." if i < 4 else
+                                      f"{g}는 {a:.1f}평. 서울 보통의 {ratio}입니다.")})
+            items[-1]["sub"] = f"서울 보통의 {ratio}"
+            return dict(
+                period=period, scope="수도권", photo_region=pick[0]["name"].split()[0],
+                question="10억으로 수도권에서는 몇 평 살 수 있을까?", short="10억이면 수도권 몇 평?",
+                intro="10억으로 서울을 벗어나면 아파트가 얼마나 넓어질까요? 경기와 인천을 같은 축척으로 비교했습니다.",
+                teaser={"rank": "", "label": "10억 = 서울 보통", "value": f"전용 {seoul:.1f}평", "sub": ""},
+                items=items, outro="여러분이라면 어디를 고르시겠어요? 댓글로 알려 주세요.",
+                title=f"10억으로 수도권 아파트 몇 평? 서울 보통의 {ratio}까지",
+                tags=["10억아파트", "수도권아파트", "경기도아파트", "내집마련", "실거래가"],
+                desc=(f"{period} 아파트 매매 실거래의 시·구별 전용면적 평당 중간값으로 10억을 나눠 본 크기입니다"
+                      f"(경기·인천은 거래 {CAPITAL_MIN}건 이상인 시·구 가운데 평당가가 높은 쪽에서 값 순서로 고르게 골랐습니다). "
+                      f"서울 보통 전용 {seoul:.1f}평, {sizes[-1][0]} 전용 {sizes[-1][1]:.1f}평. "
+                      "공급면적이 아닌 전용면적 기준이고, 단지마다 가격은 다릅니다. " + PLAN_NOTE))
+        cap = sorted((a for a in cap if a["n84"] >= CAPITAL_MIN_84), key=lambda a: -a["p84"])
+        s84 = [r[4] for r in rows if BAND[0] <= r[3] <= BAND[1]]
+        if len(cap) < 15 or len(s84) < 100:
+            return None
+        seoul = statistics.median(s84)
+        n = len(cap) - 1
+        pick = [cap[0], cap[round(n / 3)], cap[round(n * 2 / 3)], cap[-1]]
+        ratio = f"{seoul / cap[-1]['p84']:.1f}배"
+        items = [{"rank": "기준", "label": "서울 보통", "value": won(seoul), "sub": f"거래 {len(s84):,}건",
+                  "say": f"서울의 국민평형은 보통 {won(seoul)}입니다."}]
+        for i, a in enumerate(pick):
+            lead = ("경기·인천에서 가장 비싼 곳은 " if i == 0 else "가장 싼 곳은 " if i == 3 else "")
+            items.append({"rank": "가장 비싼 곳" if i == 0 else "가장 싼 곳" if i == 3 else "", "label": nm(a),
+                          "value": won(a["p84"]), "sub": f"거래 {a['n84']:,}건",
+                          "say": f"{lead}{nm(a)}, {won(a['p84'])}" + ("입니다." if lead else ".")})
+        items[-1]["say"] += f" 서울 보통과 {ratio} 차이입니다."
+        items[-1]["sub"] = f"서울의 1/{ratio[:-1]}"
+        return dict(
+            period=period, scope="수도권", photo_region=pick[0]["name"].split()[0],
+            question="같은 국민평형 84㎡, 서울과 경기·인천은 얼마나 다를까?", short="84㎡ 서울 vs 경기·인천",
+            intro="같은 국민평형 84㎡ 아파트, 서울을 벗어나면 값이 얼마나 달라질까요?",
+            teaser={"rank": "", "label": "서울 ÷ ???", "value": ratio, "sub": ""},
+            items=items, outro="여러분 동네 국민평형은 얼마일까요? 댓글로 알려 주세요.",
+            title=f"국민평형 84㎡, 서울과 경기·인천 가격 차이 최대 {ratio}",
+            tags=["국민평형", "수도권아파트", "경기도아파트", "서울아파트", "실거래가"],
+            desc=(f"{period} 아파트 매매 중 전용 80~86㎡ 거래의 가격 중간값입니다"
+                  f"(경기·인천은 거래 {CAPITAL_MIN_84}건 이상인 시·구를 값 순서로 고르게 골랐습니다). "
+                  f"서울 보통 {won(seoul)}, {nm(pick[0])} {won(pick[0]['p84'])}, {nm(pick[-1])} {won(pick[-1]['p84'])}."))
+
+    if topic.startswith("map3d_"):
+        per = _group(rows, lambda r: r[0], lambda r: r)
+        big = {_gu(g): v for g, v in per.items() if len(v) >= MIN_GU_TRADES}
+        if topic == "map3d_space":
+            vals = {g: _pyeong_for(v) for g, v in big.items()}
+            text = {g: f"전용 {a:.1f}평" for g, a in vals.items()}
+            meta = dict(
+                question="10억으로 가장 넓게 살 수 있는 구는?", short="10억으로 몇 평? 3D 지도",
+                intro="10억으로 살 수 있는 넓이를 서울 지도 위에 높이로 세워 봤습니다. 가장 넓은 곳은 어디일까요?",
+                outro="여러분 동네는 10억에 몇 평일까요? 댓글로 알려 주세요.", low_word="가장 좁은 곳", unit="넓이",
+                title="10억으로 가장 넓게 살 수 있는 구는? 서울 3D 지도",
+                tags=["10억아파트", "내집마련", "서울아파트", "실거래가", "3D지도"],
+                how="구별 전용면적 평당 거래가 중간값으로 10억을 나눈 넓이(전용면적 기준)")
+        elif topic == "map3d_volume":
+            vals = {g: float(len(v)) for g, v in big.items()}
+            text = {g: f"{int(n):,}건" for g, n in vals.items()}
+            meta = dict(
+                question="서울에서 아파트가 가장 많이 팔린 구는?", short="구별 거래 건수 3D 지도",
+                intro="서울 아파트 거래 건수를 지도 위에 높이로 세워 봤습니다. 가장 많이 팔린 구는 어디일까요?",
+                outro="여러분 동네는 몇 위였나요? 댓글로 알려 주세요.", low_word="가장 적은 곳", unit="거래 건수",
+                title="서울에서 아파트가 가장 많이 팔린 구는? 거래 건수 3D 지도",
+                tags=["아파트거래량", "서울아파트", "실거래가", "부동산", "3D지도"],
+                how="구별 매매 거래 건수(해제 거래와 일괄 매각으로 보이는 직거래 제외)")
+        elif topic == "map3d_rise":
+            # 1년 전 같은 석 달과 비교. 그 석 달 자료가 모두 있어야 한다 (collect.backfill_months 가 채움)
+            old_yms = [prev_ym(ym, 12) for ym in yms]
+            have = {r[0] for r in conn.execute("SELECT DISTINCT deal_ym FROM trades")}
+            if not set(old_yms) <= have:
+                return None
+            old = {_gu(g): v for g, v in _group(_rows(conn, old_yms), lambda r: r[0], lambda r: r).items()
+                   if len(v) >= MIN_GU_TRADES * 3}
+
+            def ppp(v):
+                return statistics.median(r[4] / r[3] * PYEONG for r in v)
+            vals = {g: (ppp(v) / ppp(old[g]) - 1) * 100 for g, v in big.items() if g in old and len(v) >= MIN_GU_TRADES * 3}
+            text = {g: f"{x:+.1f}%" for g, x in vals.items()}
+            meta = dict(
+                question="1년 새 평당가가 가장 많이 오른 구는?", short="1년 새 평당가 변화 3D 지도",
+                intro="1년 전 같은 기간과 견준 평당 거래가 변화를 서울 지도 위에 높이로 세워 봤습니다. 가장 많이 오른 구는 어디일까요?",
+                outro="여러분 동네는 얼마나 달라졌나요? 댓글로 알려 주세요.", low_word="가장 낮은 곳", unit="변화율",
+                title="1년 새 평당가가 가장 많이 오른 구는? 서울 3D 지도",
+                tags=["아파트값상승률", "서울아파트", "실거래가", "부동산", "3D지도"],
+                how="구별 전용면적 평당 거래가 중간값을 1년 전 같은 석 달과 견준 변화율. 거래된 집의 면적·단지 구성이 달라진 영향도 섞여 있어 같은 집의 값 변화와는 다른 값")
+        else:
+            raise ValueError(f"알 수 없는 주제 {topic}")
+        ranked = sorted(vals, key=lambda g: vals[g])            # 낮은 값 → 높은 값
+        if len(ranked) < 20:
+            return None
+        n = len(ranked)
+        lo, hi = vals[ranked[0]], vals[ranked[-1]]
+        base = min(lo, 0.0) if topic != "map3d_rise" else lo - (hi - lo) * 0.12      # 변화율은 가장 낮은 구도 조금 세운다
+        heights = {g: max(0.03, (vals[g] - base) / ((hi - base) or 1)) for g in ranked}
+        half = n // 2
+        groups = [ranked[:half], ranked[half:n - 3], [ranked[-3]], [ranked[-2]], [ranked[-1]]]
+        items, shown = [], []
+        for k, grp in enumerate(groups):
+            shown = shown + grp
+            if k == 0:
+                it = {"rank": f"{n - half + 1}~{n}위", "label": f"아래쪽 {len(grp)}개 구", "value": f"{text[grp[0]]}~",
+                      "sub": f"{meta['low_word']} {grp[0]}",
+                      "say": f"먼저 아래쪽 {len(grp)}개 구. {meta['low_word']}은 {grp[0]}, {text[grp[0]]}입니다."}
+            elif k == 1:
+                it = {"rank": f"4~{n - half}위", "label": f"가운데 {len(grp)}개 구", "value": f"~{text[grp[-1]]}",
+                      "sub": f"4위 {grp[-1]}",
+                      "say": f"가운데 {len(grp)}개 구가 올라옵니다. 4위는 {grp[-1]}, {text[grp[-1]]}."}
+            else:
+                r = 5 - k
+                it = {"rank": f"{r}위", "label": grp[0], "value": text[grp[0]], "sub": "",
+                      "say": f"{r}위 {grp[0]}, {text[grp[0]]}." if r > 1 else f"1위는 {grp[0]}, {text[grp[0]]}입니다."}
+            it.update(gus=list(shown), new=list(grp))
+            items.append(it)
+        top, low = ranked[-1], ranked[0]
+        return dict(
+            period=period, map3d={"h": heights, "text": text, "unit": meta["unit"]},
+            question=meta["question"], short=meta["short"], intro=meta["intro"], items=items, outro=meta["outro"],
+            title=meta["title"], tags=meta["tags"],
+            desc=(f"{period} 서울 아파트 매매 실거래를 구 경계 모양의 3D 지도에 높이로 나타냈습니다"
+                  f"(거래 {MIN_GU_TRADES}건 이상인 구). 높이는 {meta['how']}입니다. "
+                  f"1위 {top} {text[top]}, {meta['low_word']} {low} {text[low]}. "
+                  f"{MAP_ATTRIBUTION}."))
 
     if topic == "same_home_gap":
         pick = _gaps(rows)[:5]
@@ -578,7 +731,7 @@ def script(f: dict, site_url: str) -> dict:
 def check(f: dict, sc: dict, banned=()) -> list[str]:
     """대본·제목·설명의 숫자가 모두 화면 값(items) 또는 기간·고정 문구에서 온 것인지."""
     allowed = {"5", "3.3", "1", "2", "3", "4", "84", "80", "86", "6", "9", "10", "19", "20", "29", "30",
-               str(MIN_DONG_TRADES), str(MIN_GU_TRADES)}
+               str(MIN_DONG_TRADES), str(MIN_GU_TRADES), str(CAPITAL_MIN), str(CAPITAL_MIN_84)}
     for it in f["items"]:
         for k in ("rank", "label", "value", "sub"):
             allowed |= set(NUM.findall(it[k]))
@@ -1190,9 +1343,82 @@ class PlanScene(CardScene):
         return self._finish(fr, t, progress)
 
 
+class Map3DScene(CardScene):
+    """3D 지도 특집: 위에 이번 단계 카드, 아래에 구 경계 모양 기둥 지도. 단계마다 새 구가 솟아오르고 1위는 뜸을 들인다.
+    훅은 이름을 가린 완성 지도를 미리 보여 준다 (어디가 가장 높은지는 끝까지 봐야 안다)."""
+    MAP_Y = 560
+
+    def __init__(self, f: dict, stage: int, narration: str, seconds: float, theme: str, site_title: str):
+        super().__init__(f, stage, narration, seconds, theme, site_title)
+        from .timelapse3d import Relief
+        self.relief = Relief(theme)
+        self.h = f["map3d"]["h"]
+        n = len(f["items"])
+        self.new = set(f["items"][stage]["new"]) if 0 <= stage < n else set()
+        self.shown = set(f["items"][min(stage, n - 1)]["gus"]) if stage >= 0 else set(self.h)
+        self.top3 = set(sorted(self.h, key=lambda g: -self.h[g])[:3])
+        self.note = _sprite(f"높이 = {f['map3d']['unit']} · {MAP_ATTRIBUTION}", font(26, False), self.th["muted"])
+
+    HOME = -24.0        # 기본 카메라 각도(도): 북쪽이 대략 위
+    TURNS = (0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180)      # 덜 돌리는 쪽부터 시험
+
+    def _aim(self, stage: int) -> float:
+        """그 단계에서 새로 솟는 구가 하나인데 앞 기둥에 가려지면, 가려지지 않을 때까지만 지도를 돌린 각도(도).
+        (12-25 운영자 의견: 3D에서 잘 안 보이는 곳은 지도를 돌려서 보여 준다)"""
+        items = self.f["items"]
+        if not 0 <= stage < len(items) or len(items[stage]["new"]) != 1:
+            return self.HOME
+        gu = items[stage]["new"][0]
+        heights = {g: self.h[g] for g in items[stage]["gus"]}
+        for turn in self.TURNS:
+            if self.relief.visible(heights, math.radians(self.HOME + turn), gu):
+                return self.HOME + turn
+        return self.HOME
+
+    def _map(self, t: float) -> Image.Image:
+        n = len(self.cards)
+        if self.stage >= n:                  # 마무리: 한 바퀴 돌려 모든 쪽을 보여 준다
+            deg = self._aim(n - 1) + 360 * ease(t / max(self.seconds - 0.3, 1.0))
+        else:
+            a, b = self._aim(self.stage - 1), self._aim(self.stage)
+            deg = a + (b - a) * ease(t / 0.8) - 1.0 * t      # 이전 단계 각도에서 돌아 들어온 뒤 천천히 흐른다
+        angle = math.radians(deg)
+        if self.hook:
+            return self.relief.draw(self.h, angle, (), set())
+        at = REVEAL_LAST if self.stage == n - 1 else 0.25
+        k = ease((t - at) / 0.9)
+        heights = {g: self.h[g] * (k if g in self.new else 1.0) for g in self.shown}
+        lit = (self.new if len(self.new) <= 3 else set()) if self.stage < n else self.top3   # 여러 구가 한꺼번에 솟을 땐 강조 없이
+        named = (self.shown - self.new) | (self.new if k > 0.5 else set())
+        return self.relief.draw(heights, angle, lit, named)
+
+    def frame(self, t: float, progress: float) -> Image.Image:
+        if self.hook:
+            fr = CardScene.frame(self, t, progress).convert("RGBA")
+            m = self._map(t)
+            m = m.resize((int(m.width * 0.62), int(m.height * 0.62)), Image.LANCZOS)
+            y = 560 + self.q_big.height + 130 + (self.teaser.height + 30 if self.teaser is not None else 0)
+            fr.alpha_composite(m, ((W - m.width) // 2, min(max(y - 50, 940), 1090)))
+            return fr.convert("RGB")
+        fr = self._base(t).convert("RGBA")
+        fr.paste(self.q_small, (0, 330), self.q_small)
+        n = len(self.cards)
+        fr.alpha_composite(self._map(t), (0, self.MAP_Y))
+        if self.stage < n:
+            last = self.stage == n - 1
+            fx.pop(fr, self.cards[self.stage], 440, t, REVEAL_LAST if last else 0.1, 0.45, 0.82)
+        else:
+            _put(fr, self.cta, 470, t, 0.2)
+        fr.alpha_composite(self.note, (0, 1548))
+        fr = fr.convert("RGB")
+        if self.stage == n - 1:
+            fr = fx.punch(fr, t, REVEAL_LAST, 440)
+        return self._finish(fr, t, progress)
+
+
 def _drop(f: dict) -> int:
     """지도·퀴즈는 아래쪽까지 글자가 있어 야경을 낮게 깐다."""
-    return 230 if f.get("map") or f.get("quiz") or any(it.get("plan") for it in f["items"]) else 0
+    return 230 if f.get("map") or f.get("map3d") or f.get("quiz") or any(it.get("plan") for it in f["items"]) else 0
 
 
 def _locator(gu: str, th) -> tuple[Image.Image, Image.Image]:
@@ -1223,13 +1449,18 @@ def _backdrop(conn, f: dict, slug: str, theme: str, work: Path, total: float):
     th = THEMES[theme]
     seed = int(hashlib.sha256(slug.encode()).hexdigest()[:8], 16)
     try:
-        if not (f.get("map") or f.get("quiz")):
+        if not (f.get("map") or f.get("map3d") or f.get("quiz")):
             if f["topic"].startswith("gu_"):
                 path, short, full = assets.region_photo(conn, None, SEOUL[f["topic"][3:]][0], work)
                 im = load_photo(path, th)
                 if im is not None:
                     return fx.PhotoBackdrop(im, total), "photo", full, short
-            elif seed % 2 == 0:
+            elif f.get("photo_region"):       # 수도권 편: 대표 지역 사진 (없으면 아래 야경)
+                path, short, full = assets.region_photo(conn, None, f["photo_region"], work)
+                im = load_photo(path, th)
+                if im is not None:
+                    return fx.PhotoBackdrop(im, total), "photo", full, short
+            if not f["topic"].startswith("gu_"):       # 12-25 운영자 의견: 쓸 수 있는 사진·영상 자료는 최대한 넣는다 (예전엔 절반만 영상, 절반은 그린 야경)
                 path, short, full = assets.stock_clip(conn, slug, work)
                 clip = load_clip(path)
                 if clip is not None:
@@ -1243,7 +1474,7 @@ def scene_for(f: dict, stage: int, *a):
     items = f["items"]
     planned = (all(it.get("plan") for it in items) if stage < 0       # 구별 편의 훅은 위치 지도를 쓴다
                else stage < len(items) and bool(items[stage].get("plan")))
-    cls = MapScene if f.get("map") else QuizScene if f.get("quiz") else PlanScene if planned else CardScene
+    cls = Map3DScene if f.get("map3d") else MapScene if f.get("map") else QuizScene if f.get("quiz") else PlanScene if planned else CardScene
     return cls(f, stage, *a)
 
 
@@ -1308,7 +1539,7 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
                created_at, updated_at, variant) VALUES (?, ?, ?, ?, ?, 'rendered', ?, ?, ?)""",
         (slug, sc["title"], sc["description"] + (f"\n\n{credit}" if credit else ""), json.dumps(sc["tags"], ensure_ascii=False), round(total, 1), ts, ts,
          json.dumps({"format": "curiosity", "topic": topic, "fx": "v2", "backdrop": kind,
-                     "plan": any(it.get("plan") for it in f["items"])}, ensure_ascii=False)))
+                     "plan": any(it.get("plan") for it in f["items"]), "map3d": bool(f.get("map3d"))}, ensure_ascii=False)))
     conn.commit()
     return slug
 

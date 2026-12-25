@@ -34,6 +34,8 @@ def load(end_ym: str) -> dict | None:
     # 코드 목록(regions.NATION)이 바뀌었으면(행정구역 개편 반영) 같은 기간이라도 다시 모은다
     if set(data.get("codes_with_data", []) + data.get("codes_empty", [])) != {c for c, _, _ in NATION}:
         return None
+    if "areas" not in data:       # 시·구 단위 집계(12-25 추가, 수도권 비교 특집용)가 없는 옛 파일은 다시 모은다
+        return None
     return data
 
 
@@ -41,6 +43,7 @@ def aggregate(rows_by_code: dict, yms: list[str]) -> dict:
     """{code: [row,...]} → 동별 평당 중위가. 같은 거래가 두 코드로 잡히면(행정구역 개편 후보 코드) 한 번만 센다."""
     names = {c: (s, n) for c, s, n in NATION}
     seen, per = set(), defaultdict(list)
+    area_ppp, area_84 = defaultdict(list), defaultdict(list)       # 시·구 단위: 평당가, 국민평형(전용 80~86㎡) 거래가
     empty, with_data = [], []
     from collections import Counter
     bulk = Counter((r["apt_name"], r["deal_date"]) for rows in rows_by_code.values() for r in rows
@@ -58,10 +61,17 @@ def aggregate(rows_by_code: dict, yms: list[str]) -> dict:
                 continue
             seen.add(key)
             per[(sido, name, r["umd"])].append(r["price"] / r["area"] * PYEONG)
+            area_ppp[(sido, name)].append(r["price"] / r["area"] * PYEONG)
+            if 80.0 <= r["area"] <= 86.0:
+                area_84[(sido, name)].append(r["price"])
     dongs = [{"sido": s, "name": n, "umd": u, "ppp": round(statistics.median(v)), "n": len(v)}
              for (s, n, u), v in per.items() if len(v) >= MIN_KEEP]
     dongs.sort(key=lambda d: -d["ppp"])
-    return {"dongs": dongs, "trades": len(seen), "codes_with_data": sorted(with_data), "codes_empty": sorted(empty)}
+    areas = [{"sido": s, "name": n, "ppp": round(statistics.median(v)), "n": len(v),
+              "p84": round(statistics.median(area_84[(s, n)])) if area_84[(s, n)] else None, "n84": len(area_84[(s, n)])}
+             for (s, n), v in area_ppp.items() if len(v) >= MIN_KEEP]
+    areas.sort(key=lambda d: -d["ppp"])
+    return {"areas": areas, "dongs": dongs, "trades": len(seen), "codes_with_data": sorted(with_data), "codes_empty": sorted(empty)}
 
 
 def collect_nation(cfg: dict, end_ym: str, yms: list[str], log=print) -> dict | None:

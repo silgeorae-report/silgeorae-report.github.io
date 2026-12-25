@@ -235,6 +235,11 @@ def _inside(pt, hull) -> bool:
     return True
 
 
+# 겹친 강조 이름표를 옮길 자리 (이름표 폭·높이의 배수): 위 → 오른쪽 위 → 왼쪽 위 → 더 멀리
+LEADER_SPOTS = ((0, -1.5), (1.1, -1.2), (-1.1, -1.2), (0, -2.8), (1.5, -2.3), (-1.5, -2.3), (0, -4.2), (1.6, -3.6),
+                (-1.6, -3.6), (0, -5.6), (2.0, -0.6), (-2.0, -0.6))
+
+
 class Timelapse:
     HOLD_START, PER_MONTH, HOLD_END = 1.6, 1.5, 3.4
 
@@ -272,7 +277,7 @@ class Timelapse:
 
     # ------------------------------------------------------------ 그리기
 
-    def _scene3d(self, vals: dict, angle: float, grow: float, highlight: set) -> Image.Image:
+    def _scene3d(self, vals: dict, angle: float, grow: float, highlight: set, named: set | None = None) -> Image.Image:
         S = 2                              # 2배로 그리고 축소
         sw, sh = W * S, 980 * S
         img = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
@@ -312,8 +317,9 @@ class Timelapse:
             ring_pts = [project(x, y, z, angle, scale, cx, cy) for x, y in ring for z in (0, hgt)]
             gx, gy = self.centers[gu]
             tx, ty = project(gx, gy, hgt, angle, scale, cx, cy)[:2]
-            labels.append((hi, project(gx, gy, 0, angle, 1, 0, 0)[2], gu, tx, ty))
-            hulls.append((labels[-1][1], _hull([q[:2] for q in ring_pts])))
+            if named is None or gu in named:      # named 를 주면 그 구만 이름을 단다 (아직 공개 안 한 구는 숨김)
+                labels.append((hi, project(gx, gy, 0, angle, 1, 0, 0)[2], gu, tx, ty))
+            hulls.append((project(gx, gy, 0, angle, 1, 0, 0)[2], _hull([q[:2] for q in ring_pts])))
         for _, top, walls, edges, (base, top_c, line_c, lw) in sorted(pieces, key=lambda t: t[0]):
             for _, poly, lit in sorted(walls, key=lambda t: t[0]):
                 c = _shade(base, lit)
@@ -322,19 +328,52 @@ class Timelapse:
                 d.polygon(top, fill=(*top_c, 255), outline=(*top_c, 255))
             for a2, b2 in edges:
                 d.line([a2, b2], fill=(*line_c, 255), width=lw)
-        # 이름표: 상위 3개 구 먼저(크게), 나머지는 앞쪽부터. 이미 놓인 이름표와 겹치면 생략
-        placed = []
+        # 이름표: 상위 3개 구 먼저(크게), 나머지는 앞쪽부터. 이미 놓인 이름표와 겹치면 생략.
+        # 강조한 구는 생략하지 않고 빈자리로 옮긴 뒤 지시선으로 잇는다 (강남·서초·용산·성동처럼 붙어 있는 구)
+        placed, leaders, texts = [], [], []
+
+        def clash(b):
+            return any(b[0] < o[2] and o[0] < b[2] and b[1] < o[3] and o[1] < b[3] for o in placed)
         for hi, my_depth, gu, tx, ty in sorted(labels, key=lambda l: (not l[0], -l[1])):
             size = (40 if hi else 26) * S
             box = self._label_box(d, gu, tx, ty, size, hi)
-            if any(box[0] < o[2] and o[0] < box[2] and box[1] < o[3] and o[1] < box[3] for o in placed):
+            def hidden(pt):                      # 더 앞에 있는 구의 기둥에 가려지는 점인지
+                return any(dep > my_depth + 1e-9 and _inside(pt, h) for dep, h in hulls)
+            if hi and (clash(box) or hidden((tx, ty))):
+                bw, bh = box[2] - box[0], box[3] - box[1]
+                for ox, oy in LEADER_SPOTS:
+                    lx, ly = tx + ox * bw, ty + oy * bh
+                    b2 = self._label_box(d, gu, lx, ly, size, hi)
+                    corners = [(b2[0], b2[1]), (b2[2], b2[1]), (b2[0], b2[3]), (b2[2], b2[3]), (lx, ly)]
+                    if (b2[0] >= 8 * S and b2[2] <= sw - 8 * S and b2[1] >= 8 * S and not clash(b2)
+                            and not any(hidden(c) for c in corners)):
+                        placed.append(b2)
+                        # 지시선은 이름표에서 구 쪽으로 긋되, 앞 기둥에 가려지는 곳에서 멈춘다 (점은 보일 때만)
+                        start, end = (lx, b2[3] - size * 0.1), (tx, ty)
+                        for k in range(1, 41):
+                            pt = (start[0] + (tx - start[0]) * k / 40, start[1] + (ty - start[1]) * k / 40)
+                            if hidden(pt):
+                                break
+                            end = pt
+                        leaders.append((end, start, end == (tx, ty) or k == 40))
+                        texts.append((gu, lx, ly, size, hi))
+                        break
+                continue
+            if clash(box):
                 continue
             # 더 앞에 있는 구에 가려지는 이름표는 그 구 이름으로 오해되므로 생략 (상위 3개는 항상 표시)
             pts = [(box[0], ty), (tx, ty), (box[2], ty)]
             if not hi and any(dep > my_depth + 1e-9 and any(_inside(pt, h) for pt in pts) for dep, h in hulls):
                 continue
             placed.append(box)
-            self._label(d, gu, tx, ty, size, hi, S)
+            texts.append((gu, tx, ty, size, hi))
+        for (ax, ay), (bx, by), dot in leaders:     # 지시선을 먼저 그려 이름표 글자를 덮지 않게
+            d.line([(ax, ay), (bx, by)], fill=(255, 255, 255, 230), width=2 * S)
+            if dot:
+                r = 5 * S
+                d.ellipse((ax - r, ay - r, ax + r, ay + r), fill=(255, 255, 255, 255))
+        for gu, lx, ly, size, hi in texts:
+            self._label(d, gu, lx, ly, size, hi, S)
         return img.resize((W, 980), Image.LANCZOS)
 
     @staticmethod
@@ -400,6 +439,42 @@ class Timelapse:
         d.text((60, H - 112), MAP_ATTRIBUTION, font=font(26, False), fill=th["muted"])
         d.rectangle((0, 0, int(W * min(1.0, t / self.seconds)), 10), fill=th["accent"])
         return fr
+
+
+class Relief(Timelapse):
+    """달과 무관한 구별 값 하나를 같은 3D 지도로 세운다 (호기심 특집의 지도 장면, curiosity.Map3DScene).
+    높이는 0~1로 맞춘 값을 받는다 — 무엇을 높이로 삼을지는 부르는 쪽이 정한다."""
+
+    def __init__(self, theme: str = "midnight"):
+        self.th = THEMES[theme]
+        self.vmax, self.vmin = 1.0, 0.0
+        self.lo_rgb, self.hi_rgb = _hex(self.th["bar"]), _hex(self.th["accent"])
+        self.shapes = shapes()
+        self.centers = {gu: _centroid(r) for gu, r in self.shapes.items()}
+        self.tiles = {gu: tiles(r) for gu, r in self.shapes.items()}
+
+    def visible(self, heights: dict, angle: float, gu: str) -> bool:
+        """이 각도에서 gu 의 기둥 윗면 가운데가 더 앞에 선 기둥에 가려지지 않는지 (지도를 돌릴지 정할 때 쓴다)."""
+        def hgt(g):
+            return 0.06 + 2.8 * max(heights.get(g) or 0.0, 0.0)
+        gx, gy = self.centers[gu]
+        mine = project(gx, gy, 0, angle, 1, 0, 0)[2]
+        pt = project(gx, gy, hgt(gu), angle, 1, 0, 0)[:2]
+        for g, ring in self.shapes.items():
+            if g == gu or not heights.get(g):
+                continue
+            cx, cy = self.centers[g]
+            if project(cx, cy, 0, angle, 1, 0, 0)[2] <= mine:
+                continue
+            hull = _hull([project(x, y, z, angle, 1, 0, 0)[:2] for x, y in ring for z in (0, hgt(g))])
+            if _inside(pt, hull):
+                return False
+        return True
+
+    def draw(self, heights: dict, angle: float, highlight=(), named: set | None = None) -> Image.Image:
+        """heights: {구: 0~1}. 없는 구는 바닥만. 높이가 값에 비례하도록 _scene3d 의 1.8제곱을 미리 되돌린다."""
+        vals = {g: max(h, 0.0) ** (1 / 1.8) for g, h in heights.items() if h is not None and h > 0}
+        return self._scene3d(vals, angle, 1.0, set(highlight), named)
 
 
 def render(conn, out: Path, end_ym: str | None = None, months: int = 12, theme: str = "midnight",

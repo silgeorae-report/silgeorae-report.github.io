@@ -846,6 +846,85 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class Map3DTopicTest(unittest.TestCase):
+    """3D 지도 특집과 수도권 비교 (12-25)."""
+
+    def _conn(self, tmp):
+        conn = db.connect(Path(tmp) / "t.db")
+        from pipeline.regions import SEOUL
+        db.upsert_trades(conn, make_trades(list(SEOUL), today=date(2026, 12, 20)))
+        return conn
+
+    def test_map3d_topics(self):
+        from pipeline import curiosity
+        cfg = load_config()
+        with tempfile.TemporaryDirectory() as tmp:
+            conn = self._conn(tmp)
+            for topic in ("map3d_space", "map3d_volume"):
+                f = curiosity.facts_for(conn, topic, "202610")
+                self.assertIsNotNone(f, topic)
+                f["topic"] = topic
+                self.assertEqual(curiosity.check(f, curiosity.script(f, "https://x/"), cfg["quality"]["banned_phrases"]), [])
+                h = f["map3d"]["h"]
+                self.assertEqual(max(h, key=h.get), f["items"][-1]["label"])      # 가장 높은 기둥 = 1위
+                self.assertEqual(set(f["items"][-1]["gus"]), set(h))               # 마지막 단계엔 모든 구가 서 있다
+                self.assertEqual(sum(len(it["new"]) for it in f["items"]), len(h))
+            scene = curiosity.scene_for(f, 4, f["items"][4]["say"], 3.0, "midnight", "t")
+            self.assertIsInstance(scene, curiosity.Map3DScene)
+            self.assertEqual(scene.frame(2.5, 0.5).size, (1080, 1920))
+            # 1년 전 석 달 자료가 없으면 만들지 않는다
+            conn.execute("DELETE FROM trades WHERE deal_ym < '202601'")
+            self.assertIsNone(curiosity.facts_for(conn, "map3d_rise", "202610"))
+            conn.close()
+
+    def test_capital_topics(self):
+        from pipeline import curiosity, nation
+        cfg = load_config()
+        rows = {}
+        for k in range(20):
+            code = f"41{k:03d}"
+            rows[code] = [{"apt_name": f"a{k}", "deal_date": f"2026-10-{1 + i % 28:02d}", "dealing_type": "중개거래",
+                           "canceled": 0, "deal_ym": "202610", "umd": "동", "area": 84.0 if i % 2 else 59.0,
+                           "floor": i, "price": (30000 + k * 4000) * (1.0 if i % 2 else 0.7)} for i in range(70)]
+        names = [(c, "경기", f"시{c[-2:]}") for c in rows]
+        old = nation.NATION
+        nation.NATION = names
+        try:
+            data = nation.aggregate(rows, ["202610"])
+        finally:
+            nation.NATION = old
+        self.assertEqual(len(data["areas"]), 20)
+        self.assertEqual(data["areas"][0]["n84"], 35)
+        with tempfile.TemporaryDirectory() as tmp:
+            conn = self._conn(tmp)
+            load = nation.load
+            nation.load = lambda end: data
+            try:
+                for topic in ("capital_space", "capital_84"):
+                    f = curiosity.facts_for(conn, topic, "202610")
+                    self.assertIsNotNone(f, topic)
+                    f["topic"] = topic
+                    self.assertEqual(curiosity.check(f, curiosity.script(f, "https://x/"), cfg["quality"]["banned_phrases"]), [])
+                    self.assertEqual(f["items"][0]["label"], "서울 보통")
+                nation.load = lambda end: None
+                self.assertIsNone(curiosity.facts_for(conn, "capital_space", "202610"))
+            finally:
+                nation.load = load
+            conn.close()
+
+    def test_hidden_top_label_gets_leader(self):
+        """강조한 구가 앞 기둥에 가려도 이름이 빠지지 않는다 (지시선으로 옮김)."""
+        from pipeline import timelapse3d as T
+        r = T.Relief()
+        seen = []
+        orig = r._label
+        r._label = lambda d, gu, *a: (seen.append(gu), orig(d, gu, *a))
+        h = {g: 0.2 for g in r.shapes}
+        h.update({"강남구": 1.0, "성동구": 0.6, "서초구": 0.7})
+        r.draw(h, -0.6, {"강남구", "성동구", "서초구"})
+        self.assertTrue({"강남구", "성동구", "서초구"} <= set(seen))
+
+
 class CarryMediaTest(unittest.TestCase):
     def test_recent_video_kept_on_rebuild(self):
         from datetime import datetime, timezone
@@ -1059,7 +1138,7 @@ class NationTest(unittest.TestCase):
             end = q.default_end(today)
             dongs = [{"sido": s, "name": n, "umd": f"{n}동{i}", "ppp": 9000 - i * 10 - k * 100, "n": 20}
                      for k, (c, s, n) in enumerate(NATION[:80]) for i in range(2)]
-            data = {"end_ym": end, "dongs": sorted(dongs, key=lambda d: -d["ppp"]), "trades": 3200,
+            data = {"end_ym": end, "areas": [], "dongs": sorted(dongs, key=lambda d: -d["ppp"]), "trades": 3200,
                     "codes_with_data": [c for c, _, _ in NATION[:80]], "codes_empty": [c for c, _, _ in NATION[80:]]}
             f = Path(tmp) / "nation_dong.json"
             f.write_text(_json.dumps(data, ensure_ascii=False), encoding="utf-8")
