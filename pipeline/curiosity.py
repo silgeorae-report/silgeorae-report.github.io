@@ -887,7 +887,7 @@ class CardScene:
             # 가격 차이 배수를 크게, 구 이름은 가려서')
             self.teaser = self._card(f["teaser"], True, big=True)
         else:
-            self.teaser = (self._card(dict(top, label="??? 어디일까요"), True)
+            self.teaser = (self._card(dict(top, label="??? 어디일까요", sub="" if "근소한 차이" in top["sub"] else top["sub"]), True)
                            if self.hook and top and top.get("rank") and top.get("value") else None)
         self.cta = _sprite("댓글로 알려 주세요", font(56), th["accent"]) if stage >= n else None
         self.ghosts = [self._ghost(it, c.height, i == n - 1) for i, (it, c) in enumerate(zip(f["items"], self.cards))]
@@ -1446,8 +1446,8 @@ class Map3DScene(CardScene):
     def __init__(self, f: dict, stage: int, narration: str, seconds: float, theme: str, site_title: str):
         super().__init__(f, stage, narration, seconds, theme, site_title)
         from .timelapse3d import Relief
-        self.relief = Relief(theme)
         self.h = f["map3d"]["h"]
+        self.relief = Relief(theme, min(self.h.values()))
         n = len(f["items"])
         self.new = set(f["items"][stage]["new"]) if 0 <= stage < n else set()
         self.shown = set(f["items"][min(stage, n - 1)]["gus"]) if stage >= 0 else set(self.h)
@@ -1491,9 +1491,11 @@ class Map3DScene(CardScene):
         if self.hook:
             fr = CardScene.frame(self, t, progress).convert("RGBA")
             m = self._map(t)
-            m = m.resize((int(m.width * 0.62), int(m.height * 0.62)), Image.LANCZOS)
-            y = 560 + self.q_big.height + 130 + (self.teaser.height + 30 if self.teaser is not None else 0)
-            fr.alpha_composite(m, ((W - m.width) // 2, min(max(y - 50, 940), 1090)))
+            y = 560 + self.q_big.height + 130 + (self.teaser.height + 20 if self.teaser is not None else 0)
+            m = m.crop(m.getbbox())              # 그림의 빈 여백을 빼고 카드 아래 남는 자리에 맞춘다 (12-25: 기둥이 카드를 가림)
+            k = min((W - 200) / 1080, (1570 - y) / 760)      # 돌면서 크기가 흔들리지 않게 고정 배율
+            m = m.resize((int(m.width * k), int(m.height * k)), Image.LANCZOS)
+            fr.alpha_composite(m, ((W - m.width) // 2, max(y, 1575 - m.height)))
             return fr.convert("RGB")
         fr = self._base(t).convert("RGBA")
         fr.paste(self.q_small, (0, 330), self.q_small)

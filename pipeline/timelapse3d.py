@@ -277,6 +277,10 @@ class Timelapse:
 
     # ------------------------------------------------------------ 그리기
 
+    def _tone(self, p: float) -> float:
+        """값의 위치(0~1) → 색의 위치."""
+        return p
+
     def _scene3d(self, vals: dict, angle: float, grow: float, highlight: set, named: set | None = None) -> Image.Image:
         S = 2                              # 2배로 그리고 축소
         sw, sh = W * S, 980 * S
@@ -295,7 +299,7 @@ class Timelapse:
             v = vals.get(gu)
             p = 0.0 if v is None else (v - self.vmin) / ((self.vmax - self.vmin) or 1)
             hgt = 0.0 if v is None else (0.06 + 2.8 * (v / self.vmax) ** 1.8) * grow
-            base = (90, 100, 115) if v is None else _color(p, self.lo_rgb, self.hi_rgb)
+            base = (90, 100, 115) if v is None else _color(self._tone(p), self.lo_rgb, self.hi_rgb)
             hi = gu in highlight
             style = (base, _shade(base, 1.08), _shade(base, 1.45 if hi else 0.7), 5 if hi else 2)
             for (mx, my), (px, py), poly, segs in self.tiles[gu]:
@@ -445,13 +449,20 @@ class Relief(Timelapse):
     """달과 무관한 구별 값 하나를 같은 3D 지도로 세운다 (호기심 특집의 지도 장면, curiosity.Map3DScene).
     높이는 0~1로 맞춘 값을 받는다 — 무엇을 높이로 삼을지는 부르는 쪽이 정한다."""
 
-    def __init__(self, theme: str = "midnight"):
+    def __init__(self, theme: str = "midnight", low: float = 0.0):
+        """low: 가장 낮은 구의 높이. 색은 low~1 에 펼쳐, 값이 몰려 있어도 높고 낮음이 색으로 구분되게 한다."""
         self.th = THEMES[theme]
         self.vmax, self.vmin = 1.0, 0.0
+        self.low = min(max(low, 0.0), 0.95) ** (1 / 1.8)
         self.lo_rgb, self.hi_rgb = _hex(self.th["bar"]), _hex(self.th["accent"])
+        if theme == "ember":        # bar 와 accent 가 둘 다 주황이라 구분이 안 됨 → 어두운 적갈색에서 시작 (12-25)
+            self.lo_rgb = (122, 66, 50)
         self.shapes = shapes()
         self.centers = {gu: _centroid(r) for gu, r in self.shapes.items()}
         self.tiles = {gu: tiles(r) for gu, r in self.shapes.items()}
+
+    def _tone(self, p: float) -> float:
+        return min(max((p - self.low) / (1 - self.low), 0.0), 1.0)
 
     def visible(self, heights: dict, angle: float, gu: str) -> bool:
         """이 각도에서 gu 의 기둥 윗면 가운데가 더 앞에 선 기둥에 가려지지 않는지 (지도를 돌릴지 정할 때 쓴다)."""
