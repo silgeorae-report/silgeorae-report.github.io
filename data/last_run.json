@@ -1,6 +1,19 @@
 {
-  "command": "build",
+  "command": "extra",
   "demo": false,
   "errors": [],
+  "nation": {
+    "end_ym": "202610",
+    "trades": 64388,
+    "dongs": 1021,
+    "codes_empty": [],
+    "failed": 0
+  },
+  "rent": {
+    "end_ym": "202610",
+    "contracts": 28777,
+    "renewals": 25361,
+    "gus": 25
+  },
   "site_posts": 312
 }
