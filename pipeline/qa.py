@@ -146,7 +146,7 @@ def fill(text: str, facts: dict) -> str:
     text = _JOSA_RE.sub(josa, text)
     text = PLACEHOLDER.sub(lambda m: str(facts[m.group(1)]), text)
     # 음수 변화율 뒤에 감소 표현이 오면 부호를 뺀다 ("-13.2% 낮아졌다" → "13.2% 낮아졌다")
-    text = _NEG_CHANGED.sub(r"\1 \2", text)
+    text = _NEG_CHANGED.sub(r"\2\1 \3", text)
     text = _DOUBLE_NEG.sub(r"\1 \2", text)
     # '감소 폭은 -29.9%' → '감소 폭은 29.9%' (12-25 구로)
     text = _NEG_DROP_SIZE.sub(r"\1\2 \3", text)
@@ -163,7 +163,8 @@ _PAREN_COUNT_JOSA = re.compile(r"([가-힣A-Za-z0-9]+)(\(\d[\d,]*건\))(이|가|
 _MAEMUL = re.compile(r"((?:\d+층|㎡|\d+세대)\s?)매물(으로|이|가|은|는|을|를|로)?(?![가-힣])")
 _DOUBLE_NEG = re.compile(r"-(\d+(?:\.\d+)?%) ?(낮|줄|떨어|내|하락|감소)")
 # '-18.4% 변하며 줄었습니다' → '18.4% 줄었습니다' (12-25 송파)
-_NEG_CHANGED = re.compile(r"-(\d+(?:\.\d+)?%) ?변하며 (낮|줄|떨어|내|하락|감소)")
+# '-25.2% 변해 거래가 줄었습니다' → '거래가 25.2% 줄었습니다' (12-27 금천·동작, 사이 낱말 3개까지)
+_NEG_CHANGED = re.compile(r"-(\d+(?:\.\d+)?%) ?변(?:하며|해|해서) ((?:[가-힣]+ ){0,3})(낮|줄|떨어|내|하락|감소)")
 _NEG_DROP_SIZE = re.compile(r"(감소 ?폭|하락 ?폭|낙폭)(은|는|이|가)? -(\d+(?:\.\d+)?%)")
 
 

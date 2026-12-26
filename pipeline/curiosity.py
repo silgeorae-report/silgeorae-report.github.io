@@ -1854,13 +1854,18 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
     return slug
 
 
+GU_STREAK = 2   # 12-27: 구별 편 2편 → 서울 전체 주제 1편 (구별 편 YouTube 997·955·951회 vs 같은 기간 서울 전체 v2 97·607·387회)
+
+
 def topic_order(conn) -> list[str]:
-    """서울 전체 주제와 구별 편을 번갈아: 바로 전 특집이 서울 전체 주제였으면 구별 편을 앞에.
+    """서울 전체 주제와 구별 편을 섞어: 최근 특집이 구별 편 GU_STREAK편 연속이면 서울 전체 주제를 앞에, 아니면 구별 편을 앞에.
     구별 편은 '10억으로 몇 평'의 이어지는 편이라 서울 전체 편(money_area)이 나간 뒤부터."""
     city, gu = _order(conn, TOPICS), _order(conn, GU_TOPICS)
-    last = conn.execute("SELECT slug FROM videos WHERE slug LIKE 'seoul-q-%' ORDER BY created_at DESC LIMIT 1").fetchone()
+    recent = [r[0] for r in conn.execute(
+        "SELECT slug FROM videos WHERE slug LIKE 'seoul-q-%' ORDER BY created_at DESC LIMIT ?", (GU_STREAK,))]
     started = conn.execute("SELECT 1 FROM videos WHERE slug LIKE 'seoul-q-money-area-%'").fetchone()
-    return gu + city if started and not last[0].startswith("seoul-q-gu-") else city + gu
+    streak = len(recent) == GU_STREAK and all(s.startswith("seoul-q-gu-") for s in recent)
+    return gu + city if started and not streak else city + gu
 
 
 def _order(conn, topics: list[str]) -> list[str]:

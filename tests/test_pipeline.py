@@ -616,6 +616,11 @@ class DoubleNegativeTest(unittest.TestCase):
         self.assertIn("18.4% 줄었습니다", out)
         self.assertIn("감소 폭은 29.9%로", out)
         self.assertNotIn("-", out)
+        # 12-27 금천·동작: '-25.2% 변해 거래가 줄었습니다'
+        out = qa.fill("115건보다 -25.2% 변해 거래가 줄었습니다. 117건보다 -39.3% 변해 거래량이 눈에 띄게 줄었습니다", {})
+        self.assertIn("거래가 25.2% 줄었습니다", out)
+        self.assertIn("거래량이 눈에 띄게 39.3% 줄었습니다", out)
+        self.assertNotIn("-", out)
 
 
 class AlignTrendTest(unittest.TestCase):
@@ -1162,6 +1167,8 @@ class CuriosityTest(unittest.TestCase):
             conn.execute(add, ("seoul-q-money-area-202609", "2099-01-01", ""))
             self.assertEqual(q.topic_order(conn)[0], q.GU_TOPICS[0])
             conn.execute(add, (q.slug_for(q.GU_TOPICS[0], "202609"), "2099-01-02", ""))
+            self.assertIn(q.topic_order(conn)[0], q.GU_TOPICS)   # 12-27: 구별 편 2편 연속까지
+            conn.execute(add, (q.slug_for(q.GU_TOPICS[1], "202609"), "2099-01-03", ""))
             self.assertEqual(q.topic_order(conn)[0], "same_home_gap")
             conn.close()
         self.assertEqual(q.slug_for("budget_1", "202609"), "seoul-q-budget-1-202609")
