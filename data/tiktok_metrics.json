@@ -2937,6 +2937,11 @@
    "views": 0,
    "likes": 0,
    "comments": 0
+  },
+  "2026-12-26": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
   }
  },
  "seoul-dongjak-2026-09": {
@@ -3021,6 +3026,11 @@
    "comments": 0
   },
   "2026-12-25": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
+  },
+  "2026-12-26": {
    "views": 0,
    "likes": 0,
    "comments": 0
@@ -3111,6 +3121,11 @@
    "views": 127,
    "likes": 0,
    "comments": 0
+  },
+  "2026-12-26": {
+   "views": 127,
+   "likes": 0,
+   "comments": 0
   }
  },
  "seoul-seongdong-2026-09": {
@@ -3190,6 +3205,11 @@
    "comments": 0
   },
   "2026-12-25": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
+  },
+  "2026-12-26": {
    "views": 0,
    "likes": 0,
    "comments": 0
@@ -3275,6 +3295,11 @@
    "views": 154,
    "likes": 0,
    "comments": 0
+  },
+  "2026-12-26": {
+   "views": 154,
+   "likes": 0,
+   "comments": 0
   }
  },
  "seoul-yongsan-2026-09": {
@@ -3357,6 +3382,11 @@
    "views": 0,
    "likes": 0,
    "comments": 0
+  },
+  "2026-12-26": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
   }
  },
  "seoul-gwangjin-2026-09": {
@@ -3436,6 +3466,11 @@
    "comments": 0
   },
   "2026-12-25": {
+   "views": 0,
+   "likes": 0,
+   "comments": 0
+  },
+  "2026-12-26": {
    "views": 0,
    "likes": 0,
    "comments": 0
@@ -3590,6 +3625,11 @@
    "comments": 2
   },
   "2026-12-25": {
+   "views": 368,
+   "likes": 1,
+   "comments": 2
+  },
+  "2026-12-26": {
    "views": 368,
    "likes": 1,
    "comments": 2
@@ -4325,7 +4365,7 @@
    "comments": 0
   },
   "2026-12-26": {
-   "views": 167,
+   "views": 178,
    "likes": 1,
    "comments": 0
   }
@@ -4337,14 +4377,14 @@
    "comments": 0
   },
   "2026-12-26": {
-   "views": 120,
+   "views": 123,
    "likes": 0,
    "comments": 0
   }
  },
  "seoul-q-map3d-space-202610": {
   "2026-12-26": {
-   "views": 68,
+   "views": 82,
    "likes": 0,
    "comments": 0
   }
