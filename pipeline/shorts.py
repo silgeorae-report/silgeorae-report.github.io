@@ -119,7 +119,7 @@ def produce(conn, cfg, writer, post, out_dir: Path = VIDEO_DIR) -> tuple[bool, l
                 sc = script["scenes"][k]
                 narration = qa.fill(sc["narration"], facts)
                 audio = work / f"{i}.mp3"
-                secs = tts.speak(narration, audio, s["tts_provider"], s["voice"]) + 0.35
+                secs = tts.speak(narration, audio, s["tts_provider"], s["voice"], s.get("tail_silence", 0.0)) + 0.35
                 parts.append((k, qa.fill(sc["headline"], facts), narration, audio, secs))
                 total += secs
             if total <= s["max_seconds"]:

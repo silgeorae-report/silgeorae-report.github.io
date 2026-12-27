@@ -99,7 +99,33 @@ PROVIDERS = {"edge": _edge, "gtts": _gtts, "silent": _silent}
 CHAINS = {"auto": ["edge", "gtts"]}
 
 
-def speak(text: str, path, provider: str, voice: str) -> float:
+def trim_tail(path, keep: float) -> float:
+    """말이 끝난 뒤 남는 무음을 keep초만 남기고 자른다(edge 음성은 끝에 약 0.85초 무음이 붙음).
+
+    앞부분은 건드리지 않아 낱말 시각(.marks.json)은 그대로 맞는다. 자른 뒤 길이(초)를 돌려준다."""
+    total = duration(path)
+    if keep <= 0:
+        return total
+    proc = subprocess.run([FFMPEG, "-i", str(path), "-af", "silencedetect=n=-45dB:d=0.1", "-f", "null", "-"],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+    starts = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", proc.stderr)]
+    ends = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", proc.stderr)]
+    if not starts:
+        return total
+    last = starts[-1]
+    # 마지막 무음이 파일 끝까지 이어지고(끝이 없거나 끝 시각이 길이와 같음), 말소리 뒤에 있어야 자른다
+    reaches_end = len(ends) < len(starts) or ends[-1] >= total - 0.05
+    if not reaches_end or last < 0.5 or total - last <= keep + 0.05:
+        return total
+    tmp = Path(path).with_name(Path(path).stem + ".trim" + Path(path).suffix)
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(path), "-t", f"{last + keep:.3f}",
+                    "-c:a", "libmp3lame", "-q:a", "2", str(tmp)], check=True)
+    tmp.replace(path)
+    return duration(path)
+
+
+def speak(text: str, path, provider: str, voice: str, tail: float = 0.0) -> float:
+    """음성을 만들고 길이(초)를 돌려준다. tail>0 이면 끝 무음을 그만큼만 남긴다(config [shorts] tail_silence)."""
     chain = CHAINS.get(provider, [provider])
     errors = []
     for name in chain:
@@ -109,6 +135,11 @@ def speak(text: str, path, provider: str, voice: str) -> float:
         _marks_file(path).unlink(missing_ok=True)      # 앞 공급자가 남긴 낱말 시각을 다른 음성에 쓰지 않게
         try:
             fn(text, voice, path)
+            if tail > 0 and name != "silent":
+                try:
+                    return trim_tail(path, tail)
+                except Exception:  # noqa: BLE001 - 자르기에 실패하면 원래 음성을 그대로 쓴다
+                    Path(path).with_name(Path(path).stem + ".trim" + Path(path).suffix).unlink(missing_ok=True)
             return duration(path)
         except Exception as e:  # noqa: BLE001 - 다음 공급자로 넘어감
             errors.append(f"{name}: {e}")

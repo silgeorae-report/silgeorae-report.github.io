@@ -44,6 +44,7 @@ max_per_run = 1               # 하루 생성할 구 리포트형 숏폼 수 (12
 tts_provider = "auto"         # auto(edge → 실패 시 gtts) | edge | gtts | silent(시험용) — 모두 무료
 voice = "ko-KR-SunHiNeural"   # edge 음성
 max_seconds = 58
+tail_silence = 0.25           # 장면 음성 끝 무음을 이만큼만 남김(edge 음성은 약 0.85초가 붙음, 12-28 대기열 23). 0=자르지 않음
 max_narration_chars = 90      # 장면당 내레이션 최대 글자 수(숫자 채운 뒤)
 curiosity_every_days = 1      # 관점 특집 (12-13: 2→1, 매일 1편)(pipeline/curiosity.py: 1억으로 살 수 있는 아파트·가장 비싼 동네 등) 간격, 0=끔
 timelapse_monthly = true      # 매달 한 번 서울 25개 구 3D 타임랩스 숏폼 (pipeline/timelapse3d.py)

@@ -504,7 +504,7 @@ class ShortsTest(unittest.TestCase):
         real_speak = shorts.tts.speak
         calls = {"n": 0}
 
-        def speak(text, out, provider, voice):
+        def speak(text, out, provider, voice, tail=0.0):
             real_speak(text, out, provider, voice)
             calls["n"] += 1
             return 20.0 if calls["n"] <= len(shorts.SHORTS_SCENES) else 3.0   # 첫 대본만 한도 초과
@@ -1371,3 +1371,33 @@ class BuildYearTest(unittest.TestCase):
         rows = [{"build_year": 2023}] * 3 + [{"build_year": 2025}] * 2 + [{"build_year": None}]
         self.assertEqual(_build_year(rows), "2023년")
         self.assertEqual(_build_year([{"build_year": None}]), "정보 없음")
+
+
+class TailSilenceTest(unittest.TestCase):
+    """대기열 23: 장면 음성 끝 무음을 정해진 만큼만 남긴다 (앞부분·말소리는 그대로)."""
+
+    def _tone(self, path, speech, silence):
+        import subprocess
+        from pipeline import tts
+        subprocess.run([tts.FFMPEG, "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                        f"sine=frequency=440:duration={speech}", "-af", f"apad=pad_dur={silence}",
+                        "-c:a", "libmp3lame", "-q:a", "2", str(path)], check=True)
+
+    def test_trims_tail_only(self):
+        from pipeline import tts
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.mp3"
+            self._tone(p, 1.5, 0.9)
+            self.assertGreater(tts.duration(p), 2.3)
+            secs = tts.trim_tail(p, 0.25)
+            self.assertAlmostEqual(secs, 1.75, delta=0.1)
+            self.assertAlmostEqual(tts.trim_tail(p, 0.25), secs, delta=0.03)   # 이미 짧으면 그대로
+
+    def test_keeps_short_tail_and_off(self):
+        from pipeline import tts
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "b.mp3"
+            self._tone(p, 1.5, 0.2)
+            before = tts.duration(p)
+            self.assertAlmostEqual(tts.trim_tail(p, 0.25), before, delta=0.01)
+            self.assertAlmostEqual(tts.trim_tail(p, 0.0), before, delta=0.01)

@@ -1798,7 +1798,7 @@ def produce(conn, cfg, topic: str, end_ym: str, out_dir: Path) -> str:
         parts, total = [], 0.0
         for i, text in enumerate(lines):
             audio = work / f"{i}.mp3"
-            secs = tts.speak(_spoken(text), audio, s["tts_provider"], s["voice"]) + 0.35
+            secs = tts.speak(_spoken(text), audio, s["tts_provider"], s["voice"], s.get("tail_silence", 0.0)) + 0.35
             if 1 <= i <= len(f["items"]):        # 가격 퀴즈 문제 장면: 말이 끝난 뒤 카운트다운 (소리 없음)
                 secs += f["items"][i - 1].get("pause", 0.0)
             parts.append((text, audio, secs))
