@@ -1,6 +1,110 @@
 {
-  "command": "build",
+  "command": "all",
   "demo": false,
   "errors": [],
-  "site_posts": 326
+  "collected_new": 207,
+  "collect_errors": [
+    "양천구 202612: 네트워크 오류: ReadTimeout",
+    "강서구 202509: 네트워크 오류: ConnectionError",
+    "금천구 202611: 네트워크 오류: ConnectionError",
+    "서초구 202610: 네트워크 오류: ConnectionError"
+  ],
+  "published": [
+    "apt-11590-8b9b9eb5f0",
+    "apt-11740-6509702931",
+    "apt-11590-c8133f617f",
+    "apt-11740-229d881180",
+    "apt-11740-afd4300439",
+    "apt-11560-beeac5512f",
+    "apt-11560-26e69639f6",
+    "apt-11290-5edd4ade9c"
+  ],
+  "rejected": [],
+  "usage": {
+    "input_tokens": 4,
+    "output_tokens": 4756,
+    "cache_read_input_tokens": 2944,
+    "calls": 2
+  },
+  "learn": {
+    "collected": {
+      "youtube": 80,
+      "tiktok": 909
+    },
+    "scored": 76,
+    "weights": {
+      "theme": {
+        "midnight": 0.99,
+        "ember": 0.9,
+        "paper": 1.32,
+        "forest": 0.67
+      },
+      "hook": {
+        "question": 0.87,
+        "number": 1.04,
+        "contrast": 0.9
+      },
+      "photo": {
+        "on": 0.92,
+        "off": 1.0,
+        "clip": 0.98
+      },
+      "outro": {
+        "comment": 1.02,
+        "loop": 0.99
+      }
+    },
+    "samples": {
+      "theme": {
+        "ember": 12,
+        "forest": 11,
+        "midnight": 17,
+        "paper": 6
+      },
+      "hook": {
+        "contrast": 17,
+        "question": 17,
+        "number": 12
+      },
+      "photo": {
+        "clip": 30,
+        "on": 12
+      },
+      "outro": {
+        "loop": 10,
+        "comment": 8
+      }
+    },
+    "lessons": [
+      "제목에 '거래량·중위가·최고가'처럼 지표 이름을 늘어놓는 '○○구 ○월 실거래 정리' 형식은 쓰지 마세요. 시청자가 궁금해할 질문 한 문장으로 제목을 쓰세요. 예: '이 돈으로 어디까지 살 수 있나', '어디가 가장 비싼가'.",
+      "구 하나를 요약하기보다 서울 전체에서 순위를 매기거나 가장 비싼 곳과 가장 싼 곳을 맞대는 비교 구도를 제목에 넣으세요. 이때 집계 기간을 괄호로 적어 실거래 데이터에 근거했다는 점을 함께 보여 주세요.",
+      "구 하나만 다룰 때는 그 구의 수치만 보여 주지 마세요. '서울 보통은 ~' 같은 기준점을 제목이나 첫 문장에 함께 넣어 시청자가 바로 비교할 수 있게 하세요.",
+      "도입부 첫 문장은 제목의 질문을 그대로 다시 던지세요. 그다음 바로 '같은 예산이면 몇 평인지'처럼 시청자 입장에서 체감되는 단위로 답을 예고하세요. 거래 건수나 기간 같은 분석 범위 설명은 그 뒤에 두세요."
+    ]
+  },
+  "nation": {
+    "end_ym": "202610",
+    "trades": 64388,
+    "dongs": 1021,
+    "codes_empty": [],
+    "failed": 0
+  },
+  "rent": {
+    "end_ym": "202610",
+    "contracts": 25738,
+    "renewals": 25361,
+    "gus": 25
+  },
+  "shorts": {
+    "made": [
+      "seoul-gangnam-2026-11",
+      "seoul-q-gu-11440-202610"
+    ],
+    "failed": [],
+    "uploaded": [
+      "Wr5P_OU9Jm4",
+      "WoHkk9pEdU4"
+    ]
+  },
+  "site_posts": 334
 }
