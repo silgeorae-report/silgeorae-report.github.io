@@ -21,6 +21,24 @@ def won(manwon: float | int) -> str:
     return f"{man:,}만원"
 
 
+def unwon(text) -> float | None:
+    """'14억 3,500만원' → 143500 (만원). 읽을 수 없으면 None."""
+    import re
+    m = re.fullmatch(r"(?:(\d[\d,]*)억)?\s*(?:(\d[\d,]*)만)?원", str(text or "").strip())
+    if not m or not (m.group(1) or m.group(2)):
+        return None
+    return float((m.group(1) or "0").replace(",", "")) * 10000 + float((m.group(2) or "0").replace(",", ""))
+
+
+def with_top_ratio(facts: dict) -> dict:
+    """구 리포트 facts에 '최고 계약가 ÷ 구 중위가'(top_vs_median)가 없으면 채운다 (12-29 전에 쓴 글 대비)."""
+    if "top_vs_median" not in facts:
+        top, med = unwon(facts.get("top_price")), unwon(facts.get("median_price"))
+        if top and med:
+            facts = {**facts, "top_vs_median": f"{top / med:.1f}배"}
+    return facts
+
+
 def pct(new: float, old: float) -> str:
     if not old:
         return "비교 불가"
@@ -121,6 +139,7 @@ def gu_monthly(conn, sgg_cd: str, gu_name: str, ym: str, as_of: str) -> dict | N
         "top_floor": f"{top['floor']}층" if top["floor"] is not None else "층 정보 없음",
         "top_price": won(top["price"]),
         "top_date": top["deal_date"],
+        "top_vs_median": f"{top['price'] / med:.1f}배" if med else "비교 불가",
         "top_apt_umd": top["umd"],
         "top_umd": umd[0],
         "top_umd_count": f"{umd[1]:,}건",

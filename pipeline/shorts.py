@@ -91,7 +91,7 @@ def align_trend(trend: list, facts: dict) -> list:
 
 
 def produce(conn, cfg, writer, post, out_dir: Path = VIDEO_DIR) -> tuple[bool, list[str]]:
-    facts = json.loads(post["facts_json"])
+    facts = analyze.with_top_ratio(json.loads(post["facts_json"]))
     spec = json.loads(post["charts"])[0]
     work = out_dir / f"_{post['slug']}"
     work.mkdir(parents=True, exist_ok=True)

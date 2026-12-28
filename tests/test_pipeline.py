@@ -1401,3 +1401,11 @@ class TailSilenceTest(unittest.TestCase):
             before = tts.duration(p)
             self.assertAlmostEqual(tts.trim_tail(p, 0.25), before, delta=0.01)
             self.assertAlmostEqual(tts.trim_tail(p, 0.0), before, delta=0.01)
+
+
+class TopRatioTest(unittest.TestCase):
+    def test_fills_ratio_for_old_facts(self):
+        f = analyze.with_top_ratio({"top_price": "12억 4,000만원", "median_price": "5억 9,000만원"})
+        self.assertEqual(f["top_vs_median"], "2.1배")
+        self.assertEqual(analyze.with_top_ratio({"top_vs_median": "3.0배"})["top_vs_median"], "3.0배")
+        self.assertNotIn("top_vs_median", analyze.with_top_ratio({"top_price": "?", "median_price": "1억원"}))
