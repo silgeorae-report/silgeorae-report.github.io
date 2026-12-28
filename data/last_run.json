@@ -2,55 +2,50 @@
   "command": "all",
   "demo": false,
   "errors": [],
-  "collected_new": 207,
-  "collect_errors": [
-    "양천구 202612: 네트워크 오류: ReadTimeout",
-    "강서구 202509: 네트워크 오류: ConnectionError",
-    "금천구 202611: 네트워크 오류: ConnectionError",
-    "서초구 202610: 네트워크 오류: ConnectionError"
-  ],
+  "collected_new": 592,
+  "collect_errors": [],
   "published": [
-    "apt-11590-8b9b9eb5f0",
-    "apt-11740-6509702931",
-    "apt-11590-c8133f617f",
-    "apt-11740-229d881180",
-    "apt-11740-afd4300439",
-    "apt-11560-beeac5512f",
-    "apt-11560-26e69639f6",
-    "apt-11290-5edd4ade9c"
+    "apt-11500-b04582d7c2",
+    "apt-11410-e3c9f6a30f",
+    "apt-11320-b44cebef22",
+    "apt-11590-98c2a9ef05",
+    "apt-11620-177806806a",
+    "apt-11620-a34e5049d5",
+    "apt-11380-7e5faba2b3",
+    "apt-11560-8361f21dab"
   ],
   "rejected": [],
   "usage": {
     "input_tokens": 4,
-    "output_tokens": 4756,
+    "output_tokens": 4076,
     "cache_read_input_tokens": 2944,
     "calls": 2
   },
   "learn": {
     "collected": {
-      "youtube": 80,
-      "tiktok": 909
+      "youtube": 82,
+      "tiktok": 962
     },
-    "scored": 76,
+    "scored": 78,
     "weights": {
       "theme": {
-        "midnight": 0.99,
-        "ember": 0.9,
-        "paper": 1.32,
+        "midnight": 0.98,
+        "ember": 0.89,
+        "paper": 1.3,
         "forest": 0.67
       },
       "hook": {
         "question": 0.87,
-        "number": 1.04,
+        "number": 1.03,
         "contrast": 0.9
       },
       "photo": {
-        "on": 0.92,
+        "on": 0.91,
         "off": 1.0,
         "clip": 0.98
       },
       "outro": {
-        "comment": 1.02,
+        "comment": 1.04,
         "loop": 0.99
       }
     },
@@ -59,20 +54,20 @@
         "ember": 12,
         "forest": 11,
         "midnight": 17,
-        "paper": 6
+        "paper": 7
       },
       "hook": {
-        "contrast": 17,
+        "contrast": 18,
         "question": 17,
         "number": 12
       },
       "photo": {
-        "clip": 30,
+        "clip": 31,
         "on": 12
       },
       "outro": {
         "loop": 10,
-        "comment": 8
+        "comment": 9
       }
     },
     "lessons": [
@@ -97,14 +92,14 @@
   },
   "shorts": {
     "made": [
-      "seoul-gangnam-2026-11",
-      "seoul-q-gu-11440-202610"
+      "seoul-dobong-2026-11",
+      "seoul-q-floor-tower-202610"
     ],
     "failed": [],
     "uploaded": [
-      "Wr5P_OU9Jm4",
-      "WoHkk9pEdU4"
+      "9u5hnCEqMrI",
+      "L8XHqi_iQso"
     ]
   },
-  "site_posts": 334
+  "site_posts": 342
 }
