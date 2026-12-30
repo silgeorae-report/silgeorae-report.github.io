@@ -5406,7 +5406,7 @@
    "comments": 0
   },
   "2026-12-30": {
-   "views": 264,
+   "views": 267,
    "likes": 2,
    "comments": 0
   }
@@ -5428,7 +5428,7 @@
    "comments": 0
   },
   "2026-12-30": {
-   "views": 179,
+   "views": 184,
    "likes": 0,
    "comments": 0
   }
@@ -5445,14 +5445,21 @@
    "comments": 2
   },
   "2026-12-30": {
-   "views": 14000,
-   "likes": 81,
-   "comments": 2
+   "views": 15000,
+   "likes": 87,
+   "comments": 3
   }
  },
  "seoul-q-gu-11380-202610": {
   "2026-12-30": {
-   "views": 58,
+   "views": 87,
+   "likes": 0,
+   "comments": 0
+  }
+ },
+ "seoul-q-gu-11740-202610": {
+  "2026-12-30": {
+   "views": 0,
    "likes": 0,
    "comments": 0
   }
