@@ -60,6 +60,16 @@ class CollectTest(unittest.TestCase):
 from pipeline import curiosity
 
 
+class SourceLineTest(unittest.TestCase):
+    """설명란 자료 이름이 주제(매매/전월세)와 맞는지 (01-01)."""
+
+    def test_source_kind(self):
+        base = {"title": "t", "desc": "d", "outro": "o", "tags": ["a"]}
+        for topic, want in (("map3d_jeonse", "아파트 전월세 실거래가"), ("map3d_wolse", "아파트 전월세 실거래가"),
+                            ("map3d_jeonse_ratio", "아파트 매매·전월세 실거래가"), ("budget_5", "아파트 매매 실거래가")):
+            self.assertIn(want, curiosity.script({**base, "topic": topic}, "https://x/")["description"])
+
+
 class StagePhotoTest(unittest.TestCase):
     """장면마다 그 구의 실제 사진 (12-25)."""
 

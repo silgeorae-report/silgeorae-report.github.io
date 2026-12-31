@@ -819,9 +819,12 @@ def slug_for(topic: str, end_ym: str) -> str:
 
 def script(f: dict, site_url: str) -> dict:
     title = f["title"][:90] + " #Shorts"
+    topic = f.get("topic", "")
+    # 01-01 매일 점검: 전세 3D 지도 설명란이 '매매' 자료라고 적혀 있었음 → 주제에 맞는 자료 이름
+    kind = ("매매·전월세" if topic == "map3d_jeonse_ratio" else "전월세" if topic in RENT_TOPICS else "매매")
     description = (f["desc"] + "\n\n" + f["outro"] + "\n\n"
                    f"구별·단지별 실거래 리포트: {site_url}\n"
-                   "자료: 국토교통부 아파트 매매 실거래가 공개시스템 (계약월 기준, 해제 거래 제외). "
+                   f"자료: 국토교통부 아파트 {kind} 실거래가 공개시스템 (계약월 기준, 해제 거래 제외). "
                    "정보 제공 목적이며 투자 권유가 아닙니다.\n\n" + " ".join("#" + t for t in f["tags"]))
     return {"title": title, "description": description, "tags": f["tags"]}
 
