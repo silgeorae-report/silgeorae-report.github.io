@@ -2,77 +2,76 @@
   "command": "all",
   "demo": false,
   "errors": [],
-  "collected_new": 365,
+  "collected_new": 145,
   "collect_errors": [
-    "강동구 202701: 네트워크 오류: ConnectionError"
+    "용산구 202612: 네트워크 오류: ConnectionError"
   ],
   "published": [
-    "apt-11560-dc0454acd7",
-    "apt-11500-90ae94a1dc",
-    "apt-11560-efbb18ebda",
-    "apt-11650-e0ec75eb44",
-    "apt-11170-889e64544d",
-    "apt-11200-c80fe997e4",
-    "apt-11230-d231a0c1c2",
-    "apt-11290-62f266317f"
+    "apt-11380-a1f3637fcd",
+    "apt-11380-fb004f8112",
+    "apt-11410-a370a33451",
+    "apt-11530-5718cbee2a",
+    "apt-11620-067aaf4ec6",
+    "apt-11290-67805909a4",
+    "apt-11350-89bf35221f",
+    "apt-11350-fdf09543d8"
   ],
   "rejected": [],
   "usage": {
-    "input_tokens": 4,
-    "output_tokens": 3159,
-    "cache_read_input_tokens": 3427,
-    "calls": 2
+    "input_tokens": 2,
+    "output_tokens": 1966,
+    "cache_read_input_tokens": 0,
+    "calls": 1
   },
   "learn": {
     "collected": {
-      "youtube": 88,
-      "tiktok": 1098
+      "youtube": 90,
+      "tiktok": 1134
     },
-    "scored": 84,
+    "scored": 86,
     "weights": {
       "theme": {
-        "midnight": 0.96,
-        "ember": 0.89,
+        "midnight": 0.95,
+        "ember": 0.85,
         "paper": 1.21,
         "forest": 0.64
       },
       "hook": {
-        "question": 0.85,
-        "number": 1.01,
+        "question": 0.83,
+        "number": 1.0,
         "contrast": 0.89
       },
       "photo": {
         "on": 0.93,
         "off": 1.0,
-        "clip": 0.94
+        "clip": 0.93
       },
       "outro": {
-        "comment": 1.05,
-        "loop": 0.99
+        "comment": 1.04,
+        "loop": 0.95
       }
     },
     "samples": {
       "theme": {
-        "ember": 13,
+        "ember": 14,
         "forest": 11,
         "midnight": 18,
         "paper": 8
       },
       "hook": {
         "contrast": 19,
-        "question": 19,
+        "question": 20,
         "number": 12
       },
       "photo": {
-        "clip": 31,
+        "clip": 32,
         "on": 15
       },
       "outro": {
-        "loop": 12,
+        "loop": 13,
         "comment": 10
       }
     },
-    "lessons_updated": true,
     "lessons": [
       "제목은 '○○구 ○월 실거래 정리'처럼 보고서 형식으로 쓰지 말고, 시청자가 답을 궁금해할 질문(몇 층이 가장 비쌀까, 이 예산이면 몇 평일까, 가장 비싼 동네는 어디일까)으로 쓴다.",
       "제목에 거래량·중위가·최고가 같은 지표 이름을 나열하지 않는다. 시청자가 이 영상을 보면 알게 되는 답 하나만 제목에 담는다.",
@@ -81,28 +80,30 @@
     ]
   },
   "nation": {
-    "end_ym": "202610",
-    "trades": 64388,
-    "dongs": 1021,
+    "end_ym": "202611",
+    "trades": 64755,
+    "dongs": 1028,
     "codes_empty": [],
     "failed": 0
   },
   "rent": {
-    "end_ym": "202610",
-    "contracts": 25738,
-    "renewals": 25361,
+    "end_ym": "202611",
+    "contracts": 26693,
+    "renewals": 25174,
     "gus": 25
   },
   "shorts": {
     "made": [
-      "seoul-yeongdeungpo-2026-11",
-      "seoul-q-map3d-jeonse-202610"
+      "seoul-jungnang-2026-11",
+      "seoul-3d-202611",
+      "seoul-q-gu-11530-202611"
     ],
     "failed": [],
     "uploaded": [
-      "lb8Ayi5GPj4",
-      "sL6ts7NGVjs"
+      "BXzMiBh9Vig",
+      "1CDph6j6X4o",
+      "Wcu6XTtup9Q"
     ]
   },
-  "site_posts": 366
+  "site_posts": 374
 }
