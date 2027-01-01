@@ -168,6 +168,14 @@ def seoul_facts(conn, end_ym: str, months: int = 12) -> dict:
         "low1_gu": rank[-1][0], "low1_ppp": won(rank[-1][1]),
         "trade_total": f"{sum(counts[ym] for ym in yms):,}건",
     }
+    # 첫 달 → 끝 달 평당 중위가가 가장 많이 오른 구 (01-02 처음 보는 사람 검사 클릭 2: '첫 화면이 지난 달이고
+    # 1~3위가 뻔함' → 표지에 이 질문을 걸고 대본 끝에서 답한다). 오른 구가 없으면 넣지 않는다.
+    first = vals[yms[0]]
+    rises = {g: last[g] / first[g] - 1 for g in last if g in first and first[g] > 0}
+    if rises:
+        g, r = max(rises.items(), key=lambda kv: kv[1])
+        if r > 0:
+            facts["rise_gu"], facts["rise_pct"] = g, f"+{r * 100:.1f}%"
     return {"months": yms, "values": vals, "counts": counts, "facts": facts}
 
 
@@ -242,6 +250,8 @@ LEADER_SPOTS = ((0, -1.5), (1.1, -1.2), (-1.1, -1.2), (0, -2.8), (1.5, -2.3), (-
 
 class Timelapse:
     HOLD_START, PER_MONTH, HOLD_END = 1.6, 1.5, 3.4
+    COVER = 1.4                                  # 이 시각 전(표지·미리보기 1.2초 프레임)엔 달 대신 질문
+    QUESTION = "1년 새 가장 많이 오른 구는?"
 
     def __init__(self, data: dict, theme: str = "midnight", site_title: str = "실거래가 리포트"):
         self.d, self.th = data, THEMES[theme]
@@ -413,7 +423,11 @@ class Timelapse:
         vals, idx, _ = self.values_at(t)
         ym = self.months[idx]
         month = _ym(ym)
-        d.text(((W - d.textlength(month, font=font(96))) / 2, 410), month, font=font(96), fill=th["accent"])
+        if t < self.COVER and facts.get("rise_gu"):       # 표지: 지난 달 대신 질문 (답은 대본 끝)
+            q = self.QUESTION
+            d.text(((W - d.textlength(q, font=font(72))) / 2, 420), q, font=font(72), fill=th["accent"])
+        else:
+            d.text(((W - d.textlength(month, font=font(96))) / 2, 410), month, font=font(96), fill=th["accent"])
 
         angle = math.radians(-24 - 18 * (t / self.seconds))           # 북쪽이 대략 위, 천천히 도는 카메라
         grow = 0.35 + 0.65 * ease(t / 1.2)                        # 첫 프레임(표지)도 비어 보이지 않게
@@ -521,7 +535,7 @@ def render(conn, out: Path, end_ym: str | None = None, months: int = 12, theme: 
 
 # ---------------------------------------------------------------- 월 1회 숏폼 게시
 
-FIXED_NUMBERS = {"25", "3"}     # 고정 문구의 숫자: '25개 구', '3D'
+FIXED_NUMBERS = {"25", "3", "1"}     # 고정 문구의 숫자: '25개 구', '3D', '1년 새'
 NUM = re.compile(r"\d+(?:[.,]\d+)*")
 
 
@@ -532,14 +546,25 @@ def slug_for(end_ym: str) -> str:
 def script(facts: dict, post_url: str) -> dict:
     """대본·제목·설명. 수치는 facts 문자열(top1/low1, 기간)만 그대로 넣는다 (Claude를 부르지 않는 고정 틀)."""
     f = facts
-    narration = (f"{f['start_month']}부터 {f['end_month']}까지, 서울 25개 구 아파트 평당 중위가를 3D 지도로 봅니다. "
-                 f"{f['end_month']} 기준 가장 높은 곳은 {f['top1_gu']}, 평당 {f['top1_ppp']}. "
-                 f"가장 낮은 곳은 {f['low1_gu']}, 평당 {f['low1_ppp']}입니다. 구별 자세한 표는 블로그에 있습니다.")
-    title = f"서울 25개 구 평당 중위가 월별 변화 3D 지도 ({f['end_month']}까지) #Shorts"
+    rise = f.get("rise_gu")
+    if rise:   # 표지 질문('1년 새 가장 많이 오른 구는?')을 먼저 던지고 끝에서 답한다 (01-02)
+        narration = (f"1년 새 서울에서 아파트 평당가가 가장 많이 오른 구는 어디일까요? "
+                     f"{f['start_month']}부터 {f['end_month']}까지 25개 구 평당 중위가를 3D 지도로 봅니다. "
+                     f"{f['end_month']} 기준 가장 높은 곳은 {f['top1_gu']}, 평당 {f['top1_ppp']}. "
+                     f"가장 낮은 곳은 {f['low1_gu']}, 평당 {f['low1_ppp']}. "
+                     f"가장 많이 오른 곳은 {rise}, {f['rise_pct']}였습니다. 구별 자세한 표는 블로그에 있습니다.")
+        title = f"1년 새 서울 아파트 평당가 가장 많이 오른 구는? 25개 구 3D 지도 ({f['end_month']}까지) #Shorts"
+    else:
+        narration = (f"{f['start_month']}부터 {f['end_month']}까지, 서울 25개 구 아파트 평당 중위가를 3D 지도로 봅니다. "
+                     f"{f['end_month']} 기준 가장 높은 곳은 {f['top1_gu']}, 평당 {f['top1_ppp']}. "
+                     f"가장 낮은 곳은 {f['low1_gu']}, 평당 {f['low1_ppp']}입니다. 구별 자세한 표는 블로그에 있습니다.")
+        title = f"서울 25개 구 평당 중위가 월별 변화 3D 지도 ({f['end_month']}까지) #Shorts"
     tags = ["서울아파트", "실거래가", "아파트시세", "평당가격", "부동산데이터"]
     description = (f"{f['start_month']}~{f['end_month']} 서울 25개 구 아파트 평당(3.3㎡) 중위 거래가격을 "
                    f"실제 구 경계 모양의 월별 3D 지도로 정리했습니다.\n"
                    f"{f['end_month']} 기준 최고 {f['top1_gu']} {f['top1_ppp']}, 최저 {f['low1_gu']} {f['low1_ppp']}.\n"
+                   + (f"{f['start_month']} 대비 {f['end_month']} 평당 중위가가 가장 많이 오른 구는 {rise}({f['rise_pct']})입니다. "
+                      "달마다 거래된 집이 달라 중위가 변화가 곧 같은 집의 시세 변화는 아닙니다.\n" if rise else "") +
                    f"기간 중 거래 {f['trade_total']} (해제 거래 제외, 계약월 기준). "
                    f"거래가 적은 구·월은 값을 비웠습니다. 지도 경계 © OpenStreetMap contributors (ODbL).\n\n"
                    f"구별 상세 표: {post_url}\n"

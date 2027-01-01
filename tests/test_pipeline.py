@@ -591,6 +591,12 @@ class Timelapse3DTest(unittest.TestCase):
         self.assertIn("1억 1,730만원", sc["narration"])
         bad = dict(sc, narration=sc["narration"] + " 내년엔 15% 오릅니다")
         self.assertTrue(any("15" in p for p in tl.check(bad, facts)))              # 근거 없는 숫자 차단
+        self.assertNotIn("오른", sc["title"])                                      # 오른 구가 없으면 옛 제목
+        up = dict(facts, rise_gu="성동구", rise_pct="+23.4%")                       # 01-02: 표지 질문과 답
+        sc2 = tl.script(up, "https://example.com/")
+        self.assertEqual(tl.check(sc2, up, ["투자 추천"]), [])
+        self.assertIn("가장 많이 오른 구는?", sc2["title"])
+        self.assertIn("성동구, +23.4%", sc2["narration"])
         self.assertEqual(tl.slug_for("202609"), "seoul-3d-202609")
         with tempfile.TemporaryDirectory() as tmp:                                  # 이미 만든 달은 다시 만들지 않음
             conn = db.connect(Path(tmp) / "t.db")
